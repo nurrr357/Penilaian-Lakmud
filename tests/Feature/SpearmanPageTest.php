@@ -83,11 +83,14 @@ class SpearmanPageTest extends TestCase
             ->assertOk()
             ->assertDontSee('Validasi Excel vs Web')
             ->assertSee('data-modal-open="spearman-detail-'.$registration->id.'"', false)
-            ->assertSee('Total Aspek: Excel dan Web')
+            ->assertSee('Rumus Spearman')
+            ->assertSee('Rata-rata 5 Aspek')
+            ->assertSee('Nilai 5 Aspek Excel')
             ->assertSee('Nilai 15 Materi dari Excel')
             ->assertSee('Materi 1')
-            ->assertSee('Rumus Perhitungan')
-            ->assertSee('Substitusi Nilai per Kriteria')
+            ->assertDontSee('Total Aspek: Excel dan Web')
+            ->assertDontSee('Rumus Perhitungan')
+            ->assertDontSee('Substitusi Nilai per Kriteria')
             ->assertSee('spearman-detail-modal', false);
     }
 

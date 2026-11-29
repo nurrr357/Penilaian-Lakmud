@@ -10,7 +10,6 @@
     $rank = fn ($value): string => $value === null ? '-' : $trimmed((float) $value, 1);
     $delta = fn ($value): string => $value === null ? '-' : $trimmed((float) $value, 2);
     $scientific = fn (float $value): string => str_replace('.', ',', sprintf('%.2e', $value));
-    $deltaValue = fn (float $value): string => abs($value) < 1e-12 ? '0' : $scientific($value);
     $runStatus = $run?->status;
     $runStatusLabel = match ($runStatus) {
         'valid' => 'Valid',
@@ -22,14 +21,6 @@
         'locked' => 'finalized',
         default => 'archived',
     };
-    $rumusDetail = [
-        ['D_j=\\sqrt{\\sum_{i=1}^{m}x_{ij}^{2}}', 'Penyebut normalisasi setiap kriteria.'],
-        ['x_{ij}^{*}=\\frac{x_{ij}}{D_j}', 'Nilai normalisasi alternatif ke-i pada kriteria ke-j.'],
-        ['v_{ij}=w_j\\,x_{ij}^{*}', 'Nilai terbobot alternatif ke-i pada kriteria ke-j.'],
-        ['Y_i^{+}=\\sum_{j=2}^{6}w_j\\,x_{ij}^{*}', 'Total nilai terbobot kriteria benefit C2 sampai C6.'],
-        ['Y_i^{-}=w_1\\,x_{i1}^{*}', 'Total nilai terbobot kriteria cost C1.'],
-        ['Y_i=Y_i^{+}-Y_i^{-}', 'Nilai optimasi akhir alternatif ke-i.'],
-    ];
 @endphp
 <div class="page-header">
 <div>
@@ -84,7 +75,7 @@
 <td>{{ $rank($row['rank_moora']) }}</td>
 <td>{{ $delta($row['d']) }}</td>
 <td>{{ $delta($row['d2']) }}</td>
-<td><button type="button" class="lak-btn lak-btn--outlined lak-btn--sm" data-modal-open="spearman-detail-{{ $row['event_participant_id'] }}" aria-label="Lihat detail {{ $row['name'] }}"><md-icon aria-hidden="true">visibility</md-icon>Detail</button><template id="spearman-detail-{{ $row['event_participant_id'] }}">@include('partials.spearman-detail-template', ['row' => $row, 'run' => $run, 'rumus' => $rumusDetail])</template></td>
+<td><button type="button" class="lak-btn lak-btn--outlined lak-btn--sm" data-modal-open="spearman-detail-{{ $row['event_participant_id'] }}" aria-label="Lihat detail {{ $row['name'] }}"><md-icon aria-hidden="true">visibility</md-icon>Detail</button><template id="spearman-detail-{{ $row['event_participant_id'] }}">@include('partials.spearman-detail-template', ['row' => $row])</template></td>
 </tr>
 @endforeach
 </tbody>

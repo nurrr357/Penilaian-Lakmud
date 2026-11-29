@@ -1,36 +1,34 @@
 @php
-    $criteria = $row['criteria'];
-    $normalized = $row['normalized'];
-    $weighted = $row['weighted'];
-    $divisors = json_decode((string) $run->divisors, true) ?: [];
-    $weights = json_decode((string) $run->weights, true) ?: [];
     $excel = $row['detail']['excel_criteria'] ?? null;
     $materials = $row['detail']['materials'] ?? [];
-    $labels = ['Ketidakhadiran', 'Pretest', 'Keaktifan', 'Etika', 'Pemahaman', 'Posttest'];
+    $labels = ['Pretest', 'Keaktifan', 'Etika', 'Pemahaman', 'Posttest'];
+    $excelAspects = $excel === null ? [] : array_slice($excel, 1, 5);
+    $excelTotal = $excelAspects === [] ? null : array_sum($excelAspects);
     $number = fn ($value, int $places = 2): string => $value === null ? '-' : number_format((float) $value, $places, ',', '.');
 @endphp
-<p class="lak-modal__meta"><strong>{{ $row['name'] }}</strong> · Rank MOORA {{ $row['rank_moora'] === null ? '-' : $number($row['rank_moora'], 1) }} · Yi {{ number_format((float) $row['yi'], 10, ',', '.') }}</p>
+<p class="lak-modal__meta"><strong>{{ $row['name'] }}</strong> · Rank 5 Aspek {{ $number($row['rank_template'], 1) }} · Rank MOORA {{ $number($row['rank_moora'], 1) }} · Yi {{ number_format((float) $row['yi'], 10, ',', '.') }}</p>
 
-<h3 class="lak-modal__subtitle">Total Aspek: Excel dan Web</h3>
+<h3 class="lak-modal__subtitle">Rumus Spearman</h3>
+<div class="formula" role="img" aria-label="Rumus korelasi Spearman rank"><span data-katex="\rho_s=1-\frac{6\sum d_i^2}{n(n^2-1)}" data-katex-display="true">rho_s = 1 - 6 sum d_i^2 / (n(n^2 - 1))</span></div>
+<p>Rata-rata 5 Aspek: <strong>{{ $number($row['template_value'], 4) }}</strong> · d = {{ $number($row['d'], 1) }} · d² = {{ $number($row['d2'], 1) }}</p>
+
+<h3 class="lak-modal__subtitle">Nilai 5 Aspek Excel</h3>
 @if($excel === null)
-<div class="lak-alert lak-alert--info" role="status">Snapshot Excel tidak tersedia untuk kegiatan ini. Nilai web tetap ditampilkan.</div>
-@endif
-<div class="table-wrap" role="region" aria-label="Total aspek Excel dan web untuk {{ $row['name'] }}" tabindex="0">
+<div class="lak-alert lak-alert--info" role="status">Snapshot Excel tidak tersedia untuk kegiatan ini.</div>
+@else
+<div class="table-wrap" role="region" aria-label="Nilai 5 aspek Excel {{ $row['name'] }}" tabindex="0">
 <table class="lak-table">
-<thead><tr><th scope="col">Kriteria</th><th scope="col">Jenis</th><th scope="col" class="t-right">Excel</th><th scope="col" class="t-right">Web</th><th scope="col" class="t-right">Selisih</th></tr></thead>
+<thead><tr><th scope="col">Aspek</th><th scope="col" class="t-right">Nilai Excel</th></tr></thead>
 <tbody>
-@foreach($criteria as $index => $value)
-<tr>
-<th scope="row">C{{ $index + 1 }} · {{ $labels[$index] }}</th>
-<td>{{ $index === 0 ? 'Cost' : 'Benefit' }}</td>
-<td class="t-right">{{ $excel === null ? '-' : $number($excel[$index] ?? null) }}</td>
-<td class="t-right">{{ $number($value) }}</td>
-<td class="t-right">{{ $excel === null ? '-' : $number((float) $value - (float) ($excel[$index] ?? 0)) }}</td>
-</tr>
+@foreach($labels as $index => $label)
+<tr><th scope="row">C{{ $index + 2 }} · {{ $label }}</th><td class="t-right">{{ $number($excelAspects[$index] ?? null) }}</td></tr>
 @endforeach
+<tr><th scope="row">Total 5 Aspek</th><td class="t-right">{{ $number($excelTotal) }}</td></tr>
+<tr><th scope="row">Rata-rata per Materi</th><td class="t-right">{{ $number($excelTotal === null ? null : $excelTotal / 15, 4) }}</td></tr>
 </tbody>
 </table>
 </div>
+@endif
 
 <h3 class="lak-modal__subtitle">Nilai 15 Materi dari Excel</h3>
 @if($materials === [])
@@ -57,29 +55,3 @@
 </table>
 </div>
 @endif
-
-<h3 class="lak-modal__subtitle">Rumus Perhitungan</h3>
-@foreach($rumus as [$formula, $fallback])
-<div class="formula" role="img" aria-label="{{ $fallback }}"><span data-katex="{{ $formula }}" data-katex-display="true">{{ $fallback }}</span></div>
-@endforeach
-
-<h3 class="lak-modal__subtitle">Substitusi Nilai per Kriteria</h3>
-<div class="table-wrap" role="region" aria-label="Substitusi nilai kriteria {{ $row['name'] }}" tabindex="0">
-<table class="lak-table">
-<thead><tr><th scope="col">Kriteria</th><th scope="col">Jenis</th><th scope="col" class="t-right">x<sub>ij</sub></th><th scope="col" class="t-right">D<sub>j</sub></th><th scope="col" class="t-right">x*<sub>ij</sub></th><th scope="col" class="t-right">w<sub>j</sub></th><th scope="col" class="t-right">v<sub>ij</sub></th></tr></thead>
-<tbody>
-@foreach($criteria as $index => $value)
-<tr>
-<th scope="row">C{{ $index + 1 }} · {{ $labels[$index] }}</th>
-<td>{{ $index === 0 ? 'Cost' : 'Benefit' }}</td>
-<td class="t-right">{{ $number($value, 2) }}</td>
-<td class="t-right">{{ $number($divisors[$index] ?? null, 8) }}</td>
-<td class="t-right">{{ $number($normalized[$index] ?? null, 8) }}</td>
-<td class="t-right">{{ $number(($weights[$index] ?? 0) * 100, 0) }}%</td>
-<td class="t-right">{{ $number($weighted[$index] ?? null, 8) }}</td>
-</tr>
-@endforeach
-</tbody>
-</table>
-</div>
-<p class="hint">Yi = jumlah v C2 sampai C6 dikurangi v C1. Semakin besar Yi, semakin tinggi peringkat MOORA.</p>
