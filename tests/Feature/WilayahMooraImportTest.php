@@ -195,6 +195,47 @@ class WilayahMooraImportTest extends TestCase
         $this->assertNotSame($data['inputs'][127], $data['inputs'][128]);
     }
 
+    public function test_rewritten_workbook_removes_stale_event_participant_and_inputs(): void
+    {
+        $template = $this->template();
+        $path = $this->makeWorkbook('DATABASE_LAKMUD_Ampelgading.xlsx', 3, [
+            'names' => ['Peserta Satu', 'Peserta Dua', 'Peserta Tiga'],
+        ]);
+
+        $importer = new WilayahMooraImporter;
+        $first = $importer->import($path, $template);
+        $stale = DB::table('event_participants')
+            ->where('lakmud_event_id', $first['event_id'])
+            ->where('sequence_number', 3)
+            ->first();
+        $this->assertNotNull($stale);
+        $this->assertSame(15, DB::table('attendance_records')->where('event_participant_id', $stale->id)->count());
+        $this->assertSame(30, DB::table('assessment_scores')->where('event_participant_id', $stale->id)->count());
+        $this->assertSame(15, DB::table('moora_aspect_scores')->where('event_participant_id', $stale->id)->count());
+        $this->assertSame(1, DB::table('moora_excel_snapshots')->where('event_participant_id', $stale->id)->count());
+
+        WilayahWorkbookFactory::make($path, 2, ['names' => ['Peserta Satu', 'Peserta Dua']]);
+        $second = $importer->import($path, $template);
+
+        $this->assertSame($first['event_id'], $second['event_id']);
+        $this->assertSame(
+            [1, 2],
+            DB::table('event_participants')->where('lakmud_event_id', $first['event_id'])->orderBy('sequence_number')->pluck('sequence_number')->all()
+        );
+        $this->assertSame(2, DB::table('event_participants')->where('lakmud_event_id', $first['event_id'])->count());
+        $this->assertDatabaseMissing('event_participants', ['id' => $stale->id]);
+        $this->assertDatabaseHas('participants', ['id' => $stale->participant_id]);
+        $this->assertSame(0, DB::table('attendance_records')->where('event_participant_id', $stale->id)->count());
+        $this->assertSame(0, DB::table('assessment_scores')->where('event_participant_id', $stale->id)->count());
+        $this->assertSame(0, DB::table('moora_aspect_scores')->where('event_participant_id', $stale->id)->count());
+        $this->assertSame(0, DB::table('moora_excel_snapshots')->where('event_participant_id', $stale->id)->count());
+        $this->assertSame(2, DB::table('moora_excel_snapshots')->where('lakmud_event_id', $first['event_id'])->count());
+
+        $runId = DB::table('moora_runs')->where('lakmud_event_id', $first['event_id'])->where('status', 'valid')->value('id');
+        $this->assertSame(2, DB::table('moora_results')->where('moora_run_id', $runId)->count());
+        $this->assertSame(0, DB::table('moora_results')->where('event_participant_id', $stale->id)->count());
+    }
+
     public function test_snapshot_survives_recalculation_from_edited_input(): void
     {
         $template = $this->template();

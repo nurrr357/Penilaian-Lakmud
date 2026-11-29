@@ -148,6 +148,12 @@ class WilayahMooraImporter
         }
 
         $this->upsert('event_participants', $rows, ['lakmud_event_id', 'participant_id'], ['sequence_number', 'status', 'updated_at']);
+
+        // Workbook menjadi sumber kebenaran susunan peserta event ini.
+        DB::table('event_participants')
+            ->where('lakmud_event_id', $eventId)
+            ->whereNotIn('sequence_number', array_column($participants, 'no'))
+            ->delete();
     }
 
     /**
