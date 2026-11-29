@@ -43,6 +43,7 @@ class SpearmanPageTest extends TestCase
             ->assertSee('1,0000')
             ->assertSee('<svg', false)
             ->assertSee('role="img"', false)
+            ->assertSee('class="spearman-chart-wrap"', false)
             ->assertSee('aria-label="Diagram sebar peringkat kegiatan Lakmud untuk 10 peserta."', false)
             ->assertViewHas('event', fn ($event) => $event->name === 'Lakmud')
             ->assertViewHas('analysis', fn ($analysis) => $analysis['n'] === 10 && abs($analysis['rho'] - 1.0) < 1e-9)
@@ -78,6 +79,7 @@ class SpearmanPageTest extends TestCase
             ->assertSee('Ampelgading')
             ->assertSee('Validasi Excel vs Web')
             ->assertSee('100,00%')
+            ->assertSee('Peserta dibandingkan')
             ->assertSeeInOrder(['Validasi Excel vs Web', '100,00%'])
             ->assertSee('Max ΔYi')
             ->assertViewHas('event', fn ($event) => $event->name === 'Ampelgading')
@@ -176,6 +178,22 @@ class SpearmanPageTest extends TestCase
             ->assertViewHas('run', fn ($run) => $run->id === $latestRun)
             ->assertViewHas('analysis', fn ($analysis) => abs($analysis['rho'] + 1.0) < 1e-9)
             ->assertViewHas('listing', fn ($listing) => $listing->items()[0]['rank_template'] === 3.0);
+    }
+
+    public function test_stale_latest_run_is_marked_as_archive_with_results_link(): void
+    {
+        $event = $this->makeEvent('Pacitan', 3);
+        $staleRun = $this->addRun($event);
+        DB::table('moora_runs')->where('id', $staleRun)->update(['status' => 'stale', 'updated_at' => now()]);
+
+        $this->actingAs($this->operator())
+            ->get('/evaluasi-spearman?event_id='.$event->id)
+            ->assertOk()
+            ->assertSee('Arsip')
+            ->assertSee('berasal dari run arsip')
+            ->assertSee('href="/hasil?event_id='.$event->id.'"', false)
+            ->assertViewHas('run', fn ($run) => $run->id === $staleRun && $run->status === 'stale')
+            ->assertViewHas('analysis', fn ($analysis) => $analysis['n'] === 3);
     }
 
     public function test_default_skips_run_only_event_before_event_with_results(): void

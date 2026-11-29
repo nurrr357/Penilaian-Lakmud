@@ -399,7 +399,9 @@ a.pagination__item:hover { background: var(--lakmud-surface-container-high); }
 .lak-chart__swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; }
 .lak-chart__swatch--ok { background: var(--lakmud-success); }
 .lak-chart__swatch--no { background: var(--lakmud-error); }
-.spearman-chart { display: block; width: 100%; height: auto; margin-top: 12px; overflow: visible; }
+.spearman-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.spearman-chart-wrap { margin-top: 12px; overflow-x: auto; }
+.spearman-chart-wrap .spearman-chart { min-width: 640px; }
 .spearman-chart__axis { stroke: var(--lakmud-outline); stroke-width: 1; }
 .spearman-chart__grid { stroke: var(--lakmud-outline-variant); stroke-width: 1; stroke-dasharray: 4 4; }
 .spearman-chart__tick { fill: var(--lakmud-on-surface-variant); font-family: var(--lakmud-font); font-size: 12px; font-variant-numeric: tabular-nums; }
