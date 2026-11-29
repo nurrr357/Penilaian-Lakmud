@@ -122,9 +122,13 @@ a { color: var(--lakmud-primary); }
   margin-inline: auto;
   padding: clamp(12px, 2vw, var(--app-page-gutter));
 }
-.app-content > .lak-card + .lak-card { margin-top: var(--app-section-gap); }
-/* Kartu grafik tepat di bawah grid metrik butuh jarak yang sama dengan kartu setelah kartu. */
-.app-content > .lak-metric-grid + .lak-card { margin-top: var(--app-section-gap); }
+.app-content > .lak-card + .lak-card,
+.app-content > .lak-card + .lak-metric-grid,
+.app-content > .lak-metric-grid + .lak-card,
+.app-content > .lak-alert + .lak-card,
+.app-content > .lak-alert + .lak-metric-grid,
+.app-content > .lak-metric-grid + .lak-alert,
+.app-content > .pagination + .lak-card { margin-top: var(--app-section-gap); }
 
 @media print {
   .app-sidebar, .app-topbar, .app-backdrop, .page-header__actions { display: none !important; }

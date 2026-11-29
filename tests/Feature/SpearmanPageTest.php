@@ -155,15 +155,15 @@ class SpearmanPageTest extends TestCase
             ->assertViewHas('listing', fn ($listing) => $listing->total() === 2);
     }
 
-    public function test_event_without_snapshot_shows_validation_info(): void
+    public function test_event_without_snapshot_hides_validation_block(): void
     {
         $this->fixture();
 
         $this->actingAs($this->operator())
             ->get('/evaluasi-spearman')
             ->assertOk()
-            ->assertSee('Validasi Excel vs Web')
-            ->assertSee('Snapshot Excel belum tersedia untuk kegiatan ini.')
+            ->assertDontSee('Validasi Excel vs Web')
+            ->assertDontSee('Snapshot Excel belum tersedia untuk kegiatan ini.')
             ->assertViewHas('comparison', fn ($comparison) => $comparison === null);
     }
 

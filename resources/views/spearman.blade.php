@@ -49,10 +49,46 @@
 <div class="lak-form__actions"><a class="lak-btn lak-btn--filled" href="/perhitungan?event_id={{ $event->id }}"><md-icon aria-hidden="true">calculate</md-icon>Buka perhitungan</a></div>
 </section>
 @else
+<p class="muted">Pencarian mencakup nama peserta.</p>
+@include('table-filter')
+@if($q !== '' && $listing->total() === 0)
+<div class="lak-alert lak-alert--info" role="status">Tidak ada data sesuai pencarian. Ubah kata pencarian.</div>
+@elseif($listing->total() === 0)
+<div class="lak-alert lak-alert--info" role="status">Belum ada hasil peserta pada perhitungan MOORA ini.</div>
+@else
+<section class="lak-card" aria-labelledby="spearman-table-title">
+<div class="lak-card__head">
+<h2 class="lak-card__title" id="spearman-table-title">Rincian peringkat per peserta</h2>
+<p class="subtitle">{{ number_format($listing->total(), 0, ',', '.') }} baris</p>
+</div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Rincian peringkat Spearman per peserta">
+<table class="lak-table">
+<caption class="visually-hidden">Nilai 5 Aspek, rank 5 Aspek, Yi MOORA, rank MOORA, selisih peringkat, dan selisih kuadrat per peserta</caption>
+<thead><tr><th scope="col">No</th><th scope="col">Nama</th><th scope="col">Nilai 5 Aspek</th><th scope="col">Rank 5 Aspek</th><th scope="col">Yi MOORA</th><th scope="col">Rank MOORA</th><th scope="col">d</th><th scope="col">d kuadrat</th></tr></thead>
+<tbody>
+@foreach($listing as $row)
+<tr>
+<td>{{ number_format((int) $row['no'], 0, ',', '.') }}</td>
+<th scope="row">{{ $row['name'] }}</th>
+<td>{{ $decimal((float) $row['template_value'], 4) }}</td>
+<td>{{ $rank($row['rank_template']) }}</td>
+<td>{{ $decimal((float) $row['yi'], 8) }}</td>
+<td>{{ $rank($row['rank_moora']) }}</td>
+<td>{{ $delta($row['d']) }}</td>
+<td>{{ $delta($row['d2']) }}</td>
+</tr>
+@endforeach
+</tbody>
+</table>
+</div>
+</section>
+@include('table-pagination')
+@endif
+
 <section class="lak-card" aria-labelledby="spearman-main-title">
 <div class="lak-card__head">
 <h2 class="lak-card__title" id="spearman-main-title">Spearman 5 Aspek vs MOORA</h2>
-<p class="subtitle">{{ $event->name }} · run #{{ $run->id }} · <span class="lak-badge lak-badge--{{ $runStatusClass }}">{{ $runStatusLabel }}</span></p>
+<p class="subtitle">{{ $event->name }} · <span class="lak-badge lak-badge--{{ $runStatusClass }}">{{ $runStatusLabel }}</span></p>
 </div>
 <p class="subtitle">Rank nilai rata-rata C2 sampai C6 dibandingkan dengan rank Yi MOORA. Spearman mengukur kesamaan urutan peringkat, bukan akurasi nilai.</p>
 </section>
@@ -120,47 +156,10 @@
 </section>
 @endif
 
-<p class="muted">Pencarian mencakup nama peserta.</p>
-@include('table-filter')
-@if($q !== '' && $listing->total() === 0)
-<div class="lak-alert lak-alert--info" role="status">Tidak ada data sesuai pencarian. Ubah kata pencarian.</div>
-@elseif($listing->total() === 0)
-<div class="lak-alert lak-alert--info" role="status">Belum ada hasil peserta pada perhitungan MOORA ini.</div>
-@else
-<section class="lak-card" aria-labelledby="spearman-table-title">
-<div class="lak-card__head">
-<h2 class="lak-card__title" id="spearman-table-title">Rincian peringkat per peserta</h2>
-<p class="subtitle">{{ number_format($listing->total(), 0, ',', '.') }} baris</p>
-</div>
-<div class="table-wrap" tabindex="0" role="region" aria-label="Rincian peringkat Spearman per peserta">
-<table class="lak-table">
-<caption class="visually-hidden">Nilai 5 Aspek, rank 5 Aspek, Yi MOORA, rank MOORA, selisih peringkat, dan selisih kuadrat per peserta</caption>
-<thead><tr><th scope="col">No</th><th scope="col">Nama</th><th scope="col">Nilai 5 Aspek</th><th scope="col">Rank 5 Aspek</th><th scope="col">Yi MOORA</th><th scope="col">Rank MOORA</th><th scope="col">d</th><th scope="col">d kuadrat</th></tr></thead>
-<tbody>
-@foreach($listing as $row)
-<tr>
-<td>{{ number_format((int) $row['no'], 0, ',', '.') }}</td>
-<th scope="row">{{ $row['name'] }}</th>
-<td>{{ $decimal((float) $row['template_value'], 4) }}</td>
-<td>{{ $rank($row['rank_template']) }}</td>
-<td>{{ $decimal((float) $row['yi'], 8) }}</td>
-<td>{{ $rank($row['rank_moora']) }}</td>
-<td>{{ $delta($row['d']) }}</td>
-<td>{{ $delta($row['d2']) }}</td>
-</tr>
-@endforeach
-</tbody>
-</table>
-</div>
-</section>
-@include('table-pagination')
-@endif
-
+@if($comparison !== null)
 <section class="lak-card" aria-labelledby="spearman-validation-title">
 <h2 class="lak-card__title" id="spearman-validation-title">Validasi Excel vs Web</h2>
-@if($comparison === null)
-<div class="lak-alert lak-alert--info" role="status">Snapshot Excel belum tersedia untuk kegiatan ini.</div>
-@elseif($comparison['total'] === 0)
+@if($comparison['total'] === 0)
 <div class="lak-alert lak-alert--info" role="status">Belum ada peserta yang bisa dibandingkan pada perhitungan ini.</div>
 @elseif($comparison['compared'] === 0)
 <div class="lak-alert lak-alert--warning" role="status">Belum ada peserta dengan snapshot Excel dan hasil web yang lengkap. {{ number_format((int) $comparison['missing_results'], 0, ',', '.') }} peserta tanpa hasil web dan {{ number_format((int) $comparison['missing_snapshots'], 0, ',', '.') }} peserta tanpa snapshot Excel.</div>
@@ -215,5 +214,6 @@
 @endif
 @endif
 </section>
+@endif
 @endif
 @endsection
