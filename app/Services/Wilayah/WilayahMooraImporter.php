@@ -17,7 +17,7 @@ class WilayahMooraImporter
     private const CHUNK_SIZE = 500;
 
     /**
-     * @return array{event_id: int, participants: int, materials: int, results: int, comparison: array{total: int, criteria_mismatches: int, rank_mismatches: int, max_yi_delta: float}}
+     * @return array{event_id: int, participants: int, materials: int, results: int, comparison: array{total: int, criteria_mismatches: int, max_normalized_delta: float, max_weighted_delta: float, max_yi_delta: float, rank_mismatches: int, rank_match_percent: float, rows: list<array<string, mixed>>}|null}
      */
     public function import(string $path, LakmudEvent $template): array
     {
@@ -54,7 +54,7 @@ class WilayahMooraImporter
                 'participants' => count($data['participants']),
                 'materials' => count($data['materials']),
                 'results' => $resultCount,
-                'comparison' => $this->compare($eventId, $runId),
+                'comparison' => (new MooraExcelComparison)->forEvent($eventId),
             ];
         });
     }
@@ -218,56 +218,6 @@ class WilayahMooraImporter
             ['lakmud_event_id', 'event_participant_id'],
             ['criteria', 'normalized', 'weighted', 'yi', 'rank', 'updated_at']
         );
-    }
-
-    /**
-     * @return array{total: int, criteria_mismatches: int, rank_mismatches: int, max_yi_delta: float}
-     */
-    private function compare(int $eventId, int $runId): array
-    {
-        $rows = DB::table('moora_results as results')
-            ->join('moora_excel_snapshots as snapshots', function ($join) use ($eventId) {
-                $join->on('snapshots.event_participant_id', '=', 'results.event_participant_id')
-                    ->where('snapshots.lakmud_event_id', '=', $eventId);
-            })
-            ->where('results.moora_run_id', $runId)
-            ->select([
-                'results.criteria as result_criteria',
-                'results.yi as result_yi',
-                'results.rank as result_rank',
-                'snapshots.criteria as snapshot_criteria',
-                'snapshots.yi as snapshot_yi',
-                'snapshots.rank as snapshot_rank',
-            ])
-            ->get();
-
-        $criteriaMismatches = 0;
-        $rankMismatches = 0;
-        $maxYiDelta = 0.0;
-
-        foreach ($rows as $row) {
-            $resultCriteria = json_decode($row->result_criteria, true);
-            $snapshotCriteria = json_decode($row->snapshot_criteria, true);
-            foreach ($snapshotCriteria as $index => $value) {
-                if (abs((float) $resultCriteria[$index] - (float) $value) > 1e-9) {
-                    $criteriaMismatches++;
-                    break;
-                }
-            }
-
-            if ((int) $row->result_rank !== (int) $row->snapshot_rank) {
-                $rankMismatches++;
-            }
-
-            $maxYiDelta = max($maxYiDelta, abs((float) $row->result_yi - (float) $row->snapshot_yi));
-        }
-
-        return [
-            'total' => $rows->count(),
-            'criteria_mismatches' => $criteriaMismatches,
-            'rank_mismatches' => $rankMismatches,
-            'max_yi_delta' => $maxYiDelta,
-        ];
     }
 
     /**

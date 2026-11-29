@@ -69,8 +69,8 @@ class ImportWilayahMoora extends Command
                         $result['participants'],
                         $result['materials'],
                         $result['results'],
-                        $result['comparison']['criteria_mismatches'],
-                        $result['comparison']['rank_mismatches']
+                        $result['comparison']['criteria_mismatches'] ?? 0,
+                        $result['comparison']['rank_mismatches'] ?? 0
                     ));
                 }
 
