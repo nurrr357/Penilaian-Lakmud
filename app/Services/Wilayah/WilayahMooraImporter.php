@@ -3,10 +3,12 @@
 namespace App\Services\Wilayah;
 
 use App\Models\LakmudEvent;
+use App\Services\MooraWeights;
 use App\Services\PanelService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * Menulis satu workbook lalu menghitung ulang lewat alur MOORA native.
@@ -17,15 +19,22 @@ class WilayahMooraImporter
     private const CHUNK_SIZE = 500;
 
     /**
-     * @return array{event_id: int, participants: int, materials: int, results: int, comparison: array{total: int, criteria_mismatches: int, max_normalized_delta: float, max_weighted_delta: float, max_yi_delta: float, rank_mismatches: int, rank_match_percent: float, rows: list<array<string, mixed>>}|null}
+     * @return array{event_id: int, participants: int, materials: int, results: int, comparison: array<string, mixed>}
      */
     public function import(string $path, LakmudEvent $template): array
     {
         $data = (new WilayahMooraWorkbook($path))->read();
+        $this->assertWeightsMatch($data);
 
         return DB::transaction(function () use ($data, $template) {
             $now = now();
-            $eventId = $this->upsertEvent($data, $template, $now);
+            $existing = DB::table('lakmud_events')->where('source_file', $data['source_file'])->lockForUpdate()->first();
+
+            if ($existing) {
+                $this->assertEventUnlocked($existing, $data['event_name']);
+            }
+
+            $eventId = $this->upsertEvent($existing, $data, $template, $now);
             $this->upsertMaterials($eventId, $data['materials'], $now);
 
             $materialIds = DB::table('event_materials')
@@ -45,26 +54,102 @@ class WilayahMooraImporter
             app(PanelService::class)->calculate($eventId);
 
             $runId = (int) DB::table('moora_runs')->where('lakmud_event_id', $eventId)->latest('id')->value('id');
+            $this->assertDivisorsMatch($runId, $data['divisors'], $data['event_name']);
             $this->upsertSnapshots($eventId, $data['excel'], $eventParticipantIds, $now);
 
             $resultCount = DB::table('moora_results')->where('moora_run_id', $runId)->count();
+            $comparison = (new MooraExcelComparison)->forEvent($eventId);
+            $this->assertComparisonValid($comparison, $data['event_name']);
 
             return [
                 'event_id' => $eventId,
                 'participants' => count($data['participants']),
                 'materials' => count($data['materials']),
                 'results' => $resultCount,
-                'comparison' => (new MooraExcelComparison)->forEvent($eventId),
+                'comparison' => $comparison,
             ];
         });
     }
 
     /**
+     * @param  array{event_name: string, source_file: string, weights: list<float>, divisors: list<float>}  $data
+     */
+    private function assertWeightsMatch(array $data): void
+    {
+        $active = (new MooraWeights)->current();
+
+        if (count($active) !== count($data['weights'])) {
+            throw new RuntimeException('Jumlah bobot workbook '.$data['event_name'].' tidak sama dengan bobot aktif.');
+        }
+
+        foreach ($data['weights'] as $index => $weight) {
+            if (abs($weight - (float) ($active[$index] ?? 0.0)) > 1e-9) {
+                throw new RuntimeException('Bobot C'.($index + 1).' workbook '.$data['event_name'].' berbeda dari bobot aktif. Samakan bobot sebelum impor.');
+            }
+        }
+    }
+
+    private function assertEventUnlocked(object $event, string $eventName): void
+    {
+        $latestStatus = DB::table('moora_runs')
+            ->where('lakmud_event_id', $event->id)
+            ->latest('id')
+            ->value('status');
+
+        if ((bool) $event->finalized || $latestStatus === 'locked') {
+            throw new RuntimeException('Kegiatan '.$eventName.' sudah difinalisasi. Buka kunci sebelum mengimpor ulang.');
+        }
+    }
+
+    /**
+     * @param  list<float>  $divisors
+     */
+    private function assertDivisorsMatch(int $runId, array $divisors, string $eventName): void
+    {
+        $stored = json_decode((string) DB::table('moora_runs')->where('id', $runId)->value('divisors'), true) ?: [];
+
+        if (count($stored) !== count($divisors)) {
+            throw new RuntimeException('Jumlah pembagi workbook '.$eventName.' tidak sama dengan hasil web.');
+        }
+
+        foreach ($divisors as $index => $divisor) {
+            if (abs((float) ($stored[$index] ?? 0.0) - $divisor) > 1e-9) {
+                throw new RuntimeException('Pembagi C'.($index + 1).' workbook '.$eventName.' berbeda dari hasil web.');
+            }
+        }
+    }
+
+    private function assertComparisonValid(?array $comparison, string $eventName): void
+    {
+        if ($comparison === null) {
+            throw new RuntimeException('Validasi Excel dan web tidak tersedia untuk '.$eventName.'.');
+        }
+
+        if ($comparison['missing_results'] > 0 || $comparison['missing_snapshots'] > 0) {
+            throw new RuntimeException(sprintf(
+                'Validasi %s tidak lengkap: %d peserta tanpa hasil web, %d peserta tanpa snapshot Excel.',
+                $eventName,
+                $comparison['missing_results'],
+                $comparison['missing_snapshots'],
+            ));
+        }
+
+        if ($comparison['criteria_mismatches'] > 0 || $comparison['rank_mismatches'] > 0 || $comparison['max_yi_delta'] > 1e-9) {
+            throw new RuntimeException(sprintf(
+                'Hasil web %s berbeda dari Excel: %d selisih kriteria, %d selisih peringkat, delta Yi %.2e.',
+                $eventName,
+                $comparison['criteria_mismatches'],
+                $comparison['rank_mismatches'],
+                $comparison['max_yi_delta'],
+            ));
+        }
+    }
+
+    /**
      * @param  array{event_name: string, source_file: string}  $data
      */
-    private function upsertEvent(array $data, LakmudEvent $template, Carbon $now): int
+    private function upsertEvent(?object $event, array $data, LakmudEvent $template, Carbon $now): int
     {
-        $event = DB::table('lakmud_events')->where('source_file', $data['source_file'])->lockForUpdate()->first();
         $metadata = [
             'name' => $data['event_name'],
             'organization' => $template->organization,

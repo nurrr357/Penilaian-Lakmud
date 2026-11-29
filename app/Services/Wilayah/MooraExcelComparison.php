@@ -18,13 +18,16 @@ class MooraExcelComparison
     /**
      * @return array{
      *     total: int,
+     *     compared: int,
+     *     missing_results: int,
+     *     missing_snapshots: int,
      *     criteria_mismatches: int,
      *     max_normalized_delta: float,
      *     max_weighted_delta: float,
      *     max_yi_delta: float,
      *     rank_mismatches: int,
-     *     rank_match_percent: float,
-     *     rows: list<array{name: string, rank_excel: int, rank_web: int, yi_excel: float, yi_web: float, criteria_match: bool, max_normalized_delta: float, max_weighted_delta: float}>
+     *     rank_match_percent: float|null,
+     *     rows: list<array{name: string, rank_excel: int|null, rank_web: int|null, yi_excel: float|null, yi_web: float|null, criteria_match: bool, max_normalized_delta: float, max_weighted_delta: float, has_snapshot: bool, has_result: bool}>
      * }|null
      */
     public function forEvent(int $eventId): ?array
@@ -33,16 +36,20 @@ class MooraExcelComparison
             return null;
         }
 
-        $runId = DB::table('moora_runs')->where('lakmud_event_id', $eventId)->latest('id')->value('id');
+        $runId = (int) (DB::table('moora_runs')->where('lakmud_event_id', $eventId)->latest('id')->value('id') ?? 0);
 
-        $rows = DB::table('moora_results as results')
-            ->join('moora_excel_snapshots as snapshots', function ($join) use ($eventId) {
-                $join->on('snapshots.event_participant_id', '=', 'results.event_participant_id')
+        $rows = DB::table('event_participants as event_participants')
+            ->join('participants as participants', 'participants.id', '=', 'event_participants.participant_id')
+            ->leftJoin('moora_excel_snapshots as snapshots', function ($join) use ($eventId) {
+                $join->on('snapshots.event_participant_id', '=', 'event_participants.id')
                     ->where('snapshots.lakmud_event_id', '=', $eventId);
             })
-            ->join('event_participants as event_participants', 'event_participants.id', '=', 'results.event_participant_id')
-            ->join('participants as participants', 'participants.id', '=', 'event_participants.participant_id')
-            ->where('results.moora_run_id', $runId)
+            ->leftJoin('moora_results as results', function ($join) use ($runId) {
+                $join->on('results.event_participant_id', '=', 'event_participants.id')
+                    ->where('results.moora_run_id', '=', $runId);
+            })
+            ->where('event_participants.lakmud_event_id', $eventId)
+            ->orderBy('event_participants.sequence_number')
             ->select([
                 'results.criteria as result_criteria',
                 'results.normalized as result_normalized',
@@ -58,51 +65,60 @@ class MooraExcelComparison
             ])
             ->get()
             ->map(fn (object $row): array => $this->compareRow($row))
-            ->sort(fn (array $left, array $right): int => ($this->sortDelta($right) <=> $this->sortDelta($left))
+            ->sort(fn (array $left, array $right): int => ($this->sortWeight($right) <=> $this->sortWeight($left))
                 ?: ($left['rank_web'] <=> $right['rank_web'])
                 ?: strcmp($left['name'], $right['name']))
             ->values();
 
         $total = $rows->count();
-        $rankMismatches = $rows->filter(fn (array $row): bool => $row['rank_excel'] !== $row['rank_web'])->count();
+        $compared = $rows->filter(fn (array $row): bool => $row['has_snapshot'] && $row['has_result']);
+        $rankMismatches = $compared->filter(fn (array $row): bool => $row['rank_excel'] !== $row['rank_web'])->count();
+        $comparedCount = $compared->count();
 
         return [
             'total' => $total,
-            'criteria_mismatches' => $rows->filter(fn (array $row): bool => ! $row['criteria_match'])->count(),
-            'max_normalized_delta' => (float) ($rows->max('max_normalized_delta') ?? 0.0),
-            'max_weighted_delta' => (float) ($rows->max('max_weighted_delta') ?? 0.0),
-            'max_yi_delta' => $this->maxYiDelta($rows),
+            'compared' => $comparedCount,
+            'missing_results' => $rows->filter(fn (array $row): bool => ! $row['has_result'])->count(),
+            'missing_snapshots' => $rows->filter(fn (array $row): bool => ! $row['has_snapshot'])->count(),
+            'criteria_mismatches' => $compared->filter(fn (array $row): bool => ! $row['criteria_match'])->count(),
+            'max_normalized_delta' => (float) ($compared->max('max_normalized_delta') ?? 0.0),
+            'max_weighted_delta' => (float) ($compared->max('max_weighted_delta') ?? 0.0),
+            'max_yi_delta' => $this->maxYiDelta($compared),
             'rank_mismatches' => $rankMismatches,
-            'rank_match_percent' => $total === 0 ? 100.0 : (($total - $rankMismatches) / $total) * 100,
+            'rank_match_percent' => $comparedCount === 0 ? null : (($comparedCount - $rankMismatches) / $comparedCount) * 100,
             'rows' => $rows->take(self::MAX_ROWS)->all(),
         ];
     }
 
     /**
-     * @return array{name: string, rank_excel: int, rank_web: int, yi_excel: float, yi_web: float, criteria_match: bool, max_normalized_delta: float, max_weighted_delta: float}
+     * @return array{name: string, rank_excel: int|null, rank_web: int|null, yi_excel: float|null, yi_web: float|null, criteria_match: bool, max_normalized_delta: float, max_weighted_delta: float, has_snapshot: bool, has_result: bool}
      */
     private function compareRow(object $row): array
     {
-        $snapshotCriteria = json_decode($row->snapshot_criteria, true) ?: [];
-        $resultCriteria = json_decode($row->result_criteria, true) ?: [];
+        $hasSnapshot = $row->snapshot_rank !== null;
+        $hasResult = $row->result_rank !== null;
+        $snapshotCriteria = $hasSnapshot ? (json_decode($row->snapshot_criteria, true) ?: []) : [];
+        $resultCriteria = $hasResult ? (json_decode($row->result_criteria, true) ?: []) : [];
 
         return [
             'name' => (string) $row->name,
-            'rank_excel' => (int) $row->snapshot_rank,
-            'rank_web' => (int) $row->result_rank,
-            'yi_excel' => (float) $row->snapshot_yi,
-            'yi_web' => (float) $row->result_yi,
-            'criteria_match' => $snapshotCriteria !== []
+            'rank_excel' => $hasSnapshot ? (int) $row->snapshot_rank : null,
+            'rank_web' => $hasResult ? (int) $row->result_rank : null,
+            'yi_excel' => $hasSnapshot ? (float) $row->snapshot_yi : null,
+            'yi_web' => $hasResult ? (float) $row->result_yi : null,
+            'criteria_match' => $hasSnapshot
+                && $hasResult
+                && $snapshotCriteria !== []
                 && count($snapshotCriteria) === count($resultCriteria)
                 && $this->maxDelta($resultCriteria, $snapshotCriteria) <= self::TOLERANCE,
-            'max_normalized_delta' => $this->maxDelta(
-                json_decode($row->result_normalized, true) ?: [],
-                json_decode($row->snapshot_normalized, true) ?: []
-            ),
-            'max_weighted_delta' => $this->maxDelta(
-                json_decode($row->result_weighted, true) ?: [],
-                json_decode($row->snapshot_weighted, true) ?: []
-            ),
+            'max_normalized_delta' => $hasSnapshot && $hasResult
+                ? $this->maxDelta(json_decode($row->result_normalized, true) ?: [], json_decode($row->snapshot_normalized, true) ?: [])
+                : 0.0,
+            'max_weighted_delta' => $hasSnapshot && $hasResult
+                ? $this->maxDelta(json_decode($row->result_weighted, true) ?: [], json_decode($row->snapshot_weighted, true) ?: [])
+                : 0.0,
+            'has_snapshot' => $hasSnapshot,
+            'has_result' => $hasResult,
         ];
     }
 
@@ -123,25 +139,29 @@ class MooraExcelComparison
     }
 
     /**
-     * @param  Collection<int, array{max_normalized_delta: float, max_weighted_delta: float, yi_excel: float, yi_web: float}>  $rows
+     * @param  Collection<int, array{max_normalized_delta: float, max_weighted_delta: float, yi_excel: float|null, yi_web: float|null}>  $rows
      */
     private function maxYiDelta(Collection $rows): float
     {
         return (float) $rows->reduce(
-            fn (float $max, array $row): float => max($max, abs($row['yi_excel'] - $row['yi_web'])),
+            fn (float $max, array $row): float => max($max, abs((float) $row['yi_excel'] - (float) $row['yi_web'])),
             0.0
         );
     }
 
     /**
-     * @param  array{max_normalized_delta: float, max_weighted_delta: float, yi_excel: float, yi_web: float}  $row
+     * @param  array{max_normalized_delta: float, max_weighted_delta: float, yi_excel: float|null, yi_web: float|null, has_snapshot: bool, has_result: bool}  $row
      */
-    private function sortDelta(array $row): float
+    private function sortWeight(array $row): float
     {
+        if (! $row['has_snapshot'] || ! $row['has_result']) {
+            return PHP_FLOAT_MAX;
+        }
+
         return max(
             $row['max_normalized_delta'],
             $row['max_weighted_delta'],
-            abs($row['yi_excel'] - $row['yi_web'])
+            abs((float) $row['yi_excel'] - (float) $row['yi_web'])
         );
     }
 }

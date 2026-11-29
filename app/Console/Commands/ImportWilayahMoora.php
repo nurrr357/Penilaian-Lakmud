@@ -8,6 +8,7 @@ use App\Services\Wilayah\WilayahMooraWorkbook;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use RuntimeException;
 use Throwable;
 
 #[Signature('lakmud:import-wilayah {--path=} {--template-event=Lakmud} {--only=} {--dry-run}')]
@@ -33,9 +34,16 @@ class ImportWilayahMoora extends Command
             return self::FAILURE;
         }
 
-        $files = $this->workbooks($path, (string) $this->option('only'));
+        $only = (string) $this->option('only');
+        $files = $this->workbooks($path, $only);
 
         if ($files === []) {
+            if ($only !== '') {
+                $this->error('Tidak ada workbook yang cocok dengan --only='.$only.'.');
+
+                return self::FAILURE;
+            }
+
             $this->warn('Tidak ada workbook yang cocok di '.$path.'.');
 
             return self::SUCCESS;
@@ -61,16 +69,24 @@ class ImportWilayahMoora extends Command
                     ));
                 } else {
                     $result = $importer->import($file, $template);
+                    $comparison = $result['comparison'];
+
+                    if ($comparison === null) {
+                        throw new RuntimeException('Validasi Excel dan web tidak tersedia untuk '.WilayahMooraWorkbook::eventNameFor($file).'.');
+                    }
+
                     $participants += $result['participants'];
                     $materials += $result['materials'];
                     $this->line(sprintf(
-                        '%s: %d peserta, %d materi, %d hasil, %d selisih kriteria, %d selisih peringkat',
+                        '%s: %d peserta, %d materi, %d hasil, %d selisih kriteria, %d selisih peringkat, %d tanpa hasil, %d tanpa snapshot',
                         WilayahMooraWorkbook::eventNameFor($file),
                         $result['participants'],
                         $result['materials'],
                         $result['results'],
-                        $result['comparison']['criteria_mismatches'] ?? 0,
-                        $result['comparison']['rank_mismatches'] ?? 0
+                        $comparison['criteria_mismatches'],
+                        $comparison['rank_mismatches'],
+                        $comparison['missing_results'],
+                        $comparison['missing_snapshots']
                     ));
                 }
 

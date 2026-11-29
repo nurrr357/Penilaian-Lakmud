@@ -56,13 +56,17 @@ final class WilayahWorkbookFactory
      *     attendance?: array{no: int, material: int, value: int|float},
      *     score?: array{no: int, material: int, criterion: 'pretest'|'activity'|'ethics'|'understanding'|'posttest', value: int|float},
      *     matrix_name?: array{no: int, name: string},
-     *     ranks?: list<int>
+     *     ranks?: list<int>,
+     *     weights?: list<float>,
+     *     unique_totals?: bool
      * }  $options
      */
     public static function make(string $path, int $participants, array $options = []): string
     {
         $names = $options['names'] ?? self::defaultNames($participants);
         $nos = $options['nos'] ?? range(1, $participants);
+        $weights = $options['weights'] ?? self::WEIGHTS;
+        $uniqueTotals = (bool) ($options['unique_totals'] ?? false);
 
         if (count($names) !== $participants || count($nos) !== $participants) {
             throw new InvalidArgumentException('Jumlah nama dan nomor peserta harus sama dengan jumlah peserta.');
@@ -72,9 +76,13 @@ final class WilayahWorkbookFactory
             throw new InvalidArgumentException('Jumlah rank harus sama dengan jumlah peserta.');
         }
 
+        if (count($weights) !== 6) {
+            throw new InvalidArgumentException('Jumlah bobot harus enam.');
+        }
+
         $rows = [];
         for ($index = 1; $index <= $participants; $index++) {
-            $rows[] = self::participantRows($index, $nos[$index - 1], $names[$index - 1]);
+            $rows[] = self::participantRows($index, $nos[$index - 1], $names[$index - 1], $uniqueTotals);
         }
 
         $spreadsheet = new Spreadsheet;
@@ -82,7 +90,7 @@ final class WilayahWorkbookFactory
         self::writeRekap($spreadsheet->getActiveSheet(), $rows);
         self::writeNilai($spreadsheet->createSheet()->setTitle('NILAI 15 MATERI'), $rows, $options);
         self::writePeserta($spreadsheet->createSheet()->setTitle('DATABASE PESERTA'), $rows, $options);
-        self::writeMoora($spreadsheet->createSheet()->setTitle('PERHITUNGAN MOORA'), $rows, $options);
+        self::writeMoora($spreadsheet->createSheet()->setTitle('PERHITUNGAN MOORA'), $rows, $options, $weights);
 
         if (! is_dir(dirname($path))) {
             mkdir(dirname($path), 0777, true);
@@ -110,21 +118,30 @@ final class WilayahWorkbookFactory
      *
      * @return array{no: int, name: string, materials: array<int, array{attendance: int, pretest: int, activity: int, ethics: int, understanding: int, posttest: int}>}
      */
-    private static function participantRows(int $index, int $no, string $name): array
+    private static function participantRows(int $index, int $no, string $name, bool $uniqueTotals): array
     {
         $materials = [];
         foreach (array_keys(self::MATERIALS) as $material) {
-            // Peserta pertama selalu peringkat 1 supaya urutan peringkat pada file uji pasti.
-            $materials[$material] = $index === 1
-                ? ['attendance' => 0, 'pretest' => 20, 'activity' => 20, 'ethics' => 20, 'understanding' => 20, 'posttest' => 20]
-                : [
-                    'attendance' => ($index + $material) % 4 === 0 ? 1 : 0,
-                    'pretest' => 10 + (($index * 3 + $material * 5) % 11),
-                    'activity' => 10 + (($index * 7 + $material * 2) % 11),
-                    'ethics' => 10 + (($index * 5 + $material * 7) % 11),
-                    'understanding' => 10 + (($index * 11 + $material * 3) % 11),
-                    'posttest' => 10 + (($index * 2 + $material * 7) % 11),
-                ];
+            if ($index === 1) {
+                // Peserta pertama selalu peringkat 1 supaya urutan peringkat pada file uji pasti.
+                $materials[$material] = ['attendance' => 0, 'pretest' => 20, 'activity' => 20, 'ethics' => 20, 'understanding' => 20, 'posttest' => 20];
+
+                continue;
+            }
+
+            $pretest = 10 + (($index * 3 + $material * 5) % ($uniqueTotals ? 10 : 11));
+            if ($uniqueTotals) {
+                $pretest += $index * 0.01;
+            }
+
+            $materials[$material] = [
+                'attendance' => ($index + $material) % 4 === 0 ? 1 : 0,
+                'pretest' => $pretest,
+                'activity' => 10 + (($index * 7 + $material * 2) % 11),
+                'ethics' => 10 + (($index * 5 + $material * 7) % 11),
+                'understanding' => 10 + (($index * 11 + $material * 3) % 11),
+                'posttest' => 10 + (($index * 2 + $material * 7) % 11),
+            ];
         }
 
         return ['no' => $no, 'name' => $name, 'materials' => $materials];
@@ -226,8 +243,9 @@ final class WilayahWorkbookFactory
     /**
      * @param  list<array{no: int, name: string, materials: array<int, array{attendance: int, pretest: int, activity: int, ethics: int, understanding: int, posttest: int}>}>  $rows
      * @param  array<string, mixed>  $options
+     * @param  list<float>  $weights
      */
-    private static function writeMoora(Worksheet $sheet, array $rows, array $options = []): void
+    private static function writeMoora(Worksheet $sheet, array $rows, array $options, array $weights): void
     {
         $count = count($rows);
         $totals = array_map(fn (array $row) => self::totals($row['materials']), $rows);
@@ -262,7 +280,7 @@ final class WilayahWorkbookFactory
         }
 
         $weightNames = ['Kehadiran (Tidak Hadir)', 'Pretest', 'Keaktifan', 'Etika', 'Pemahaman', 'Post Test'];
-        foreach (self::WEIGHTS as $index => $weight) {
+        foreach ($weights as $index => $weight) {
             $line = $matrixFirst + $index;
             $sheet->setCellValue('J'.$line, 'C'.($index + 1));
             $sheet->setCellValue('K'.$line, $weightNames[$index]);
@@ -315,7 +333,7 @@ final class WilayahWorkbookFactory
         $sheet->setCellValue('A'.$optimizationSection, '5. NILAI OPTIMASI Yi DAN RANKING');
         self::writeRow($sheet, $optimizationSection + 1, ['No', 'Alternatif / Nama', 'Skor MOORA Yi', 'Rank', 'Keterangan']);
         $optimizationFirst = $optimizationSection + 2;
-        $scores = array_map(fn (array $totals) => self::yi($totals, $divisors), $totals);
+        $scores = array_map(fn (array $totals) => self::yi($totals, $divisors, $weights), $totals);
         $ranks = $options['ranks'] ?? self::ranks($scores);
         foreach ($rows as $offset => $row) {
             $line = $optimizationFirst + $offset;
@@ -364,11 +382,12 @@ final class WilayahWorkbookFactory
     /**
      * @param  array<int, float>  $totals
      * @param  array<int, float>  $divisors
+     * @param  list<float>  $weights
      */
-    private static function yi(array $totals, array $divisors): float
+    private static function yi(array $totals, array $divisors, array $weights): float
     {
         $weighted = [];
-        foreach (self::WEIGHTS as $index => $weight) {
+        foreach ($weights as $index => $weight) {
             $weighted[$index] = $divisors[$index] === 0.0 ? 0.0 : $weight * ($totals[$index] / $divisors[$index]);
         }
 

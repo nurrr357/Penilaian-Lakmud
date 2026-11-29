@@ -8,6 +8,7 @@ use App\Services\Wilayah\WilayahMooraImporter;
 use App\Services\Wilayah\WilayahMooraWorkbook;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\Support\WilayahWorkbookFactory;
 use Tests\TestCase;
 
@@ -126,6 +127,107 @@ class WilayahMooraImportTest extends TestCase
             $this->assertSame($counts[$table], DB::table($table)->count(), $table);
         }
         $this->assertSame(1, DB::table('moora_runs')->where('lakmud_event_id', $first['event_id'])->where('status', 'valid')->count());
+    }
+
+    public function test_rerun_rejects_finalized_event_and_keeps_locked_rows(): void
+    {
+        $template = $this->template();
+        $path = $this->makeWorkbook('DATABASE_LAKMUD_Ampelgading.xlsx', 2, [
+            'names' => ['Peserta Satu', 'Peserta Dua'],
+        ]);
+        $importer = new WilayahMooraImporter;
+        $eventId = $importer->import($path, $template)['event_id'];
+
+        app(PanelService::class)->transition($eventId, 'finalize');
+
+        $run = DB::table('moora_runs')->where('lakmud_event_id', $eventId)->latest('id')->first();
+        $resultsBefore = DB::table('moora_results')->where('moora_run_id', $run->id)->count();
+        $snapshotsBefore = DB::table('moora_excel_snapshots')->where('lakmud_event_id', $eventId)->count();
+
+        $error = null;
+        try {
+            $importer->import($path, $template);
+        } catch (RuntimeException $exception) {
+            $error = $exception;
+        }
+
+        $this->assertNotNull($error);
+        $this->assertStringContainsString('sudah difinalisasi', $error->getMessage());
+        $this->assertTrue((bool) DB::table('lakmud_events')->where('id', $eventId)->value('finalized'));
+        $this->assertSame('locked', DB::table('moora_runs')->where('id', $run->id)->value('status'));
+        $this->assertSame($resultsBefore, DB::table('moora_results')->where('moora_run_id', $run->id)->count());
+        $this->assertSame($snapshotsBefore, DB::table('moora_excel_snapshots')->where('lakmud_event_id', $eventId)->count());
+        $this->assertSame(1, DB::table('moora_runs')->where('lakmud_event_id', $eventId)->count());
+    }
+
+    public function test_import_uses_active_non_default_weights(): void
+    {
+        $weights = [0.05, 0.05, 0.2, 0.2, 0.25, 0.25];
+        DB::table('moora_weights')->insert([
+            'weights' => json_encode($weights),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $path = $this->makeWorkbook('DATABASE_LAKMUD_Ampelgading.xlsx', 2, ['weights' => $weights]);
+
+        $result = (new WilayahMooraImporter)->import($path, $this->template());
+
+        $this->assertSame(0, $result['comparison']['criteria_mismatches']);
+        $this->assertSame(0, $result['comparison']['rank_mismatches']);
+        $this->assertEqualsWithDelta(0.0, $result['comparison']['max_yi_delta'], 1e-9);
+
+        $runWeights = json_decode(
+            DB::table('moora_runs')->where('lakmud_event_id', $result['event_id'])->latest('id')->value('weights'),
+            true
+        );
+        foreach ($weights as $index => $weight) {
+            $this->assertEqualsWithDelta($weight, $runWeights[$index], 1e-9);
+        }
+    }
+
+    public function test_import_rejects_workbook_weights_that_differ_from_active_weights(): void
+    {
+        DB::table('moora_weights')->insert([
+            'weights' => json_encode([0.05, 0.05, 0.2, 0.2, 0.25, 0.25]),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $path = $this->makeWorkbook('DATABASE_LAKMUD_Ampelgading.xlsx', 2);
+        $participantsBefore = DB::table('participants')->count();
+
+        $error = null;
+        try {
+            (new WilayahMooraImporter)->import($path, $this->template());
+        } catch (RuntimeException $exception) {
+            $error = $exception;
+        }
+
+        $this->assertNotNull($error);
+        $this->assertStringContainsString('berbeda dari bobot aktif', $error->getMessage());
+        $this->assertSame(0, DB::table('lakmud_events')->whereNotNull('source_file')->count());
+        $this->assertSame(0, DB::table('moora_runs')->count());
+        $this->assertSame(0, DB::table('event_materials')->count());
+        $this->assertSame($participantsBefore, DB::table('participants')->count());
+    }
+
+    public function test_import_rolls_back_when_excel_rank_differs_from_web(): void
+    {
+        $path = $this->makeWorkbook('DATABASE_LAKMUD_Ampelgading.xlsx', 2, ['ranks' => [2, 1]]);
+        $participantsBefore = DB::table('participants')->count();
+
+        $error = null;
+        try {
+            (new WilayahMooraImporter)->import($path, $this->template());
+        } catch (RuntimeException $exception) {
+            $error = $exception;
+        }
+
+        $this->assertNotNull($error);
+        $this->assertStringContainsString('berbeda dari Excel', $error->getMessage());
+        $this->assertSame(0, DB::table('lakmud_events')->whereNotNull('source_file')->count());
+        $this->assertSame(0, DB::table('moora_runs')->count());
+        $this->assertSame(0, DB::table('event_materials')->count());
+        $this->assertSame($participantsBefore, DB::table('participants')->count());
     }
 
     public function test_rerun_reuses_event_participant_and_updates_name(): void

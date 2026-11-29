@@ -118,6 +118,75 @@ class MooraExcelComparisonTest extends TestCase
         $this->assertEqualsWithDelta(0.02, $row['max_weighted_delta'], 1e-9);
     }
 
+    public function test_reports_participant_without_web_result(): void
+    {
+        $eventId = $this->importWorkbook(2);
+        $snapshot = $this->snapshotForSequence($eventId, 2);
+        $runId = DB::table('moora_runs')->where('lakmud_event_id', $eventId)->latest('id')->value('id');
+
+        DB::table('moora_results')
+            ->where('moora_run_id', $runId)
+            ->where('event_participant_id', $snapshot->event_participant_id)
+            ->delete();
+
+        $comparison = (new MooraExcelComparison)->forEvent($eventId);
+
+        $this->assertSame(2, $comparison['total']);
+        $this->assertSame(1, $comparison['compared']);
+        $this->assertSame(1, $comparison['missing_results']);
+        $this->assertSame(0, $comparison['missing_snapshots']);
+        $this->assertSame(0, $comparison['criteria_mismatches']);
+        $this->assertSame(0, $comparison['rank_mismatches']);
+        $this->assertEqualsWithDelta(100.0, $comparison['rank_match_percent'], 1e-9);
+
+        $row = collect($comparison['rows'])->firstWhere('name', 'PESERTA 2');
+        $this->assertTrue($row['has_snapshot']);
+        $this->assertFalse($row['has_result']);
+        $this->assertNull($row['rank_web']);
+        $this->assertNull($row['yi_web']);
+        $this->assertFalse($row['criteria_match']);
+    }
+
+    public function test_reports_participant_without_excel_snapshot(): void
+    {
+        $eventId = $this->importWorkbook(2);
+        $snapshot = $this->snapshotForSequence($eventId, 1);
+
+        DB::table('moora_excel_snapshots')->where('id', $snapshot->id)->delete();
+
+        $comparison = (new MooraExcelComparison)->forEvent($eventId);
+
+        $this->assertSame(2, $comparison['total']);
+        $this->assertSame(1, $comparison['compared']);
+        $this->assertSame(0, $comparison['missing_results']);
+        $this->assertSame(1, $comparison['missing_snapshots']);
+        $this->assertSame(0, $comparison['criteria_mismatches']);
+        $this->assertEqualsWithDelta(100.0, $comparison['rank_match_percent'], 1e-9);
+
+        $row = collect($comparison['rows'])->firstWhere('name', 'PESERTA 1');
+        $this->assertFalse($row['has_snapshot']);
+        $this->assertTrue($row['has_result']);
+        $this->assertNull($row['rank_excel']);
+        $this->assertNull($row['yi_excel']);
+    }
+
+    public function test_rank_percent_is_null_when_no_pair_can_be_compared(): void
+    {
+        $eventId = $this->importWorkbook(2);
+        $runId = DB::table('moora_runs')->where('lakmud_event_id', $eventId)->latest('id')->value('id');
+
+        DB::table('moora_results')->where('moora_run_id', $runId)->delete();
+
+        $comparison = (new MooraExcelComparison)->forEvent($eventId);
+
+        $this->assertSame(2, $comparison['total']);
+        $this->assertSame(0, $comparison['compared']);
+        $this->assertSame(2, $comparison['missing_results']);
+        $this->assertSame(0, $comparison['missing_snapshots']);
+        $this->assertNull($comparison['rank_match_percent']);
+        $this->assertCount(2, $comparison['rows']);
+    }
+
     public function test_returns_null_when_event_has_no_snapshot(): void
     {
         $event = $this->template();
@@ -175,7 +244,7 @@ class MooraExcelComparisonTest extends TestCase
 
     public function test_rows_are_limited_to_twenty_sorted_by_largest_delta(): void
     {
-        $eventId = $this->importWorkbook(21);
+        $eventId = $this->importWorkbook(21, ['unique_totals' => true]);
 
         $snapshots = DB::table('moora_excel_snapshots as s')
             ->join('event_participants as ep', 'ep.id', '=', 's.event_participant_id')
@@ -200,9 +269,12 @@ class MooraExcelComparisonTest extends TestCase
         );
     }
 
-    private function importWorkbook(int $participants): int
+    /**
+     * @param  array<string, mixed>  $options
+     */
+    private function importWorkbook(int $participants, array $options = []): int
     {
-        $path = $this->makeWorkbook($participants);
+        $path = $this->makeWorkbook($participants, $options);
 
         return (new WilayahMooraImporter)->import($path, $this->template())['event_id'];
     }
@@ -252,7 +324,10 @@ class MooraExcelComparisonTest extends TestCase
         ]);
     }
 
-    private function makeWorkbook(int $participants): string
+    /**
+     * @param  array<string, mixed>  $options
+     */
+    private function makeWorkbook(int $participants, array $options = []): string
     {
         $directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'wilayah-comparison-'.bin2hex(random_bytes(6));
         mkdir($directory);
@@ -260,7 +335,8 @@ class MooraExcelComparisonTest extends TestCase
 
         return WilayahWorkbookFactory::make(
             $directory.DIRECTORY_SEPARATOR.'DATABASE_LAKMUD_Ampelgading.xlsx',
-            $participants
+            $participants,
+            $options
         );
     }
 }

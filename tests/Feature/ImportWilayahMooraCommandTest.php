@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\LakmudEvent;
+use App\Services\Wilayah\WilayahMooraImporter;
 use App\Services\Wilayah\WilayahMooraWorkbook;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Mockery\MockInterface;
 use Tests\Support\WilayahWorkbookFactory;
 use Tests\TestCase;
 
@@ -87,6 +89,68 @@ class ImportWilayahMooraCommandTest extends TestCase
             ['Ampelgading', 'Poncokusumo'],
             DB::table('lakmud_events')->whereNotNull('source_file')->orderBy('name')->pluck('name')->all()
         );
+    }
+
+    public function test_only_that_matches_nothing_exits_failure(): void
+    {
+        $this->template();
+        $directory = $this->directory();
+        WilayahWorkbookFactory::make($directory.DIRECTORY_SEPARATOR.'DATABASE_LAKMUD_Ampelgading.xlsx', 2);
+
+        $this->artisan('lakmud:import-wilayah', [
+            '--path' => $directory,
+            '--only' => 'Tidak Ada',
+        ])
+            ->expectsOutputToContain('Tidak ada workbook yang cocok dengan --only=Tidak Ada.')
+            ->assertFailed();
+
+        $this->assertSame(0, DB::table('lakmud_events')->whereNotNull('source_file')->count());
+    }
+
+    public function test_import_fails_and_rolls_back_when_excel_rank_differs(): void
+    {
+        $this->template();
+        $directory = $this->directory();
+        WilayahWorkbookFactory::make(
+            $directory.DIRECTORY_SEPARATOR.'DATABASE_LAKMUD_Ampelgading.xlsx',
+            2,
+            ['ranks' => [2, 1]]
+        );
+
+        $this->artisan('lakmud:import-wilayah', [
+            '--path' => $directory,
+        ])
+            ->expectsOutputToContain('berbeda dari Excel')
+            ->expectsOutputToContain('Selesai: 0 berhasil, 1 gagal')
+            ->assertFailed();
+
+        $this->assertSame(0, DB::table('lakmud_events')->whereNotNull('source_file')->count());
+        $this->assertSame(0, DB::table('moora_runs')->count());
+        $this->assertSame(0, DB::table('event_materials')->count());
+    }
+
+    public function test_import_fails_when_comparison_is_not_available(): void
+    {
+        $this->template();
+        $directory = $this->directory();
+        WilayahWorkbookFactory::make($directory.DIRECTORY_SEPARATOR.'DATABASE_LAKMUD_Ampelgading.xlsx', 2);
+
+        $this->mock(WilayahMooraImporter::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('import')->once()->andReturn([
+                'event_id' => 1,
+                'participants' => 2,
+                'materials' => 15,
+                'results' => 2,
+                'comparison' => null,
+            ]);
+        });
+
+        $this->artisan('lakmud:import-wilayah', [
+            '--path' => $directory,
+        ])
+            ->expectsOutputToContain('Validasi Excel dan web tidak tersedia')
+            ->expectsOutputToContain('Selesai: 0 berhasil, 1 gagal')
+            ->assertFailed();
     }
 
     public function test_event_name_follows_parser_naming_rule(): void
