@@ -25,6 +25,8 @@
 - Halaman Spearman memakai database. `database/data/spearman.json` dan PNG statis dihapus.
 - Spearman utama: Rank 5 Aspek vs Rank MOORA per kegiatan. Blok validasi: Excel MOORA vs web MOORA.
 - Tanpa dependency baru. Tidak ada perubahan pada event `Lakmud` atau data 702 yang sudah ada.
+- Antislop `during`: teks UI tanpa em dash, tanpa angka fiktif, kontrol punya label dan focus terlihat, SVG punya `role="img"` dan `aria-label`, empty state wajib.
+- Komentar kode mengikuti antislop-code: satu baris alasan bila perlu, tanpa banner, emoji, atau narasi langkah.
 - Setiap perubahan PHP diakhiri `vendor/bin/pint --dirty --format agent`.
 
 ## Review Focus
@@ -487,7 +489,7 @@ Expected: FAIL karena controller masih membaca JSON statis.
 
 - [ ] **Step 4: Implementasikan view dan chart**
 
-View berisi: selector kegiatan, kartu metrik (n, rho, p-value, CI, rho²), scatter SVG, histogram SVG, tabel, dan blok `Validasi Excel vs Web`. Blok validasi menampilkan total peserta, kriteria cocok, rank cocok, max ΔYi, dan tabel 20 selisih terbesar. Jika `comparison === null`, tampilkan info "Snapshot Excel belum tersedia untuk kegiatan ini." Hapus tag `<img>` PNG statis.
+View berisi: selector kegiatan, kartu metrik (n, rho, p-value, CI, rho²), scatter SVG, histogram SVG, tabel, dan blok `Validasi Excel vs Web`. Selector punya `<label for>` dan tombol submit native. Setiap SVG memakai `role="img"` dan `aria-label` yang menyebut kegiatan dan jumlah peserta. Empty state muncul bila belum ada hasil. Blok validasi menampilkan total peserta, kriteria cocok, rank cocok, max ΔYi, dan tabel 20 selisih terbesar. Jika `comparison === null`, tampilkan info "Snapshot Excel belum tersedia untuk kegiatan ini." Hapus tag `<img>` PNG statis. Teks baru tidak memakai em dash.
 
 - [ ] **Step 5: Hapus aset statis**
 
