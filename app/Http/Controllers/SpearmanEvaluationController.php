@@ -22,6 +22,23 @@ class SpearmanEvaluationController extends Controller
             ->orderBy('events.id')
             ->get(['events.id', 'events.name']);
 
+        $latestRunIds = DB::table('moora_runs')
+            ->whereIn('lakmud_event_id', $events->pluck('id')->all())
+            ->selectRaw('lakmud_event_id, max(id) as latest_run_id')
+            ->groupBy('lakmud_event_id')
+            ->get()
+            ->mapWithKeys(fn (object $run): array => [(int) $run->lakmud_event_id => (int) $run->latest_run_id]);
+
+        $runsWithResults = DB::table('moora_results')
+            ->whereIn('moora_run_id', $latestRunIds->values()->all())
+            ->distinct()
+            ->pluck('moora_run_id')
+            ->flip();
+
+        $eventsWithResults = $events->filter(
+            fn (object $candidate): bool => $runsWithResults->has((int) ($latestRunIds[$candidate->id] ?? 0)),
+        );
+
         $requestedId = $request->integer('event_id');
         $event = null;
 
@@ -29,15 +46,17 @@ class SpearmanEvaluationController extends Controller
             $event = DB::table('lakmud_events')->where('id', $requestedId)->first(['id', 'name']);
             abort_unless($event, 404);
         } else {
-            $event = $events->firstWhere('name', 'Lakmud') ?? $events->first();
+            $event = $eventsWithResults->firstWhere('name', 'Lakmud')
+                ?? $eventsWithResults->first()
+                ?? $events->first();
         }
 
         if ($event && $events->doesntContain('id', $event->id)) {
             $events = $events->prepend($event)->values();
         }
 
-        $run = $event
-            ? DB::table('moora_runs')->where('lakmud_event_id', $event->id)->latest('id')->first()
+        $run = $event && isset($latestRunIds[$event->id])
+            ? DB::table('moora_runs')->where('id', $latestRunIds[$event->id])->first()
             : null;
 
         $rows = $run ? $this->rows($run->id) : collect();
