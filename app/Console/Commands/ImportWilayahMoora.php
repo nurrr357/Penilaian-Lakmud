@@ -55,7 +55,7 @@ class ImportWilayahMoora extends Command
                     $materials += count($data['materials']);
                     $this->line(sprintf(
                         '%s: %d peserta, %d materi (dry-run)',
-                        $this->eventName($file),
+                        WilayahMooraWorkbook::eventNameFor($file),
                         count($data['participants']),
                         count($data['materials'])
                     ));
@@ -65,7 +65,7 @@ class ImportWilayahMoora extends Command
                     $materials += $result['materials'];
                     $this->line(sprintf(
                         '%s: %d peserta, %d materi, %d hasil, %d selisih kriteria, %d selisih peringkat',
-                        $this->eventName($file),
+                        WilayahMooraWorkbook::eventNameFor($file),
                         $result['participants'],
                         $result['materials'],
                         $result['results'],
@@ -122,19 +122,9 @@ class ImportWilayahMoora extends Command
         return $workbooks;
     }
 
-    /**
-     * Nama event diturunkan dari nama file dengan aturan yang sama seperti parser.
-     */
     private function matchesOnly(string $file, string $only): bool
     {
-        return strcasecmp($only, basename($file)) === 0 || strcasecmp($only, $this->eventName($file)) === 0;
-    }
-
-    private function eventName(string $file): string
-    {
-        $name = (string) preg_replace('/^DATABASE_LAKMUD_/i', '', basename($file));
-        $name = (string) preg_replace('/\.xlsx$/i', '', $name);
-
-        return str_replace('_', ' ', $name);
+        return strcasecmp($only, basename($file)) === 0
+            || strcasecmp($only, WilayahMooraWorkbook::eventNameFor($file)) === 0;
     }
 }

@@ -63,7 +63,7 @@ class WilayahMooraWorkbook
         }
 
         return [
-            'event_name' => $this->eventName(),
+            'event_name' => self::eventNameFor($this->path),
             'source_file' => basename($this->path),
             'participants' => $participants,
             'materials' => $materials,
@@ -458,9 +458,9 @@ class WilayahMooraWorkbook
         return Coordinate::columnIndexFromString($sheet->getHighestDataColumn());
     }
 
-    private function eventName(): string
+    public static function eventNameFor(string $path): string
     {
-        $name = basename($this->path);
+        $name = basename($path);
         $name = (string) preg_replace('/^DATABASE_LAKMUD_/i', '', $name);
         $name = (string) preg_replace('/\.xlsx$/i', '', $name);
 

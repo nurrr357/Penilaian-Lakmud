@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\LakmudEvent;
+use App\Services\Wilayah\WilayahMooraWorkbook;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\WilayahWorkbookFactory;
@@ -88,6 +89,30 @@ class ImportWilayahMooraCommandTest extends TestCase
         );
     }
 
+    public function test_event_name_follows_parser_naming_rule(): void
+    {
+        $this->template();
+        $directory = $this->directory();
+        $workbook = WilayahWorkbookFactory::make(
+            $directory.DIRECTORY_SEPARATOR.'DATABASE_LAKMUD_Sumbermanjing_Wetan.xlsx',
+            2
+        );
+
+        $this->assertSame('Sumbermanjing Wetan', WilayahMooraWorkbook::eventNameFor($workbook));
+
+        $this->artisan('lakmud:import-wilayah', [
+            '--path' => $directory,
+            '--only' => 'Sumbermanjing Wetan',
+        ])
+            ->expectsOutputToContain('Sumbermanjing Wetan: 2 peserta')
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('lakmud_events', [
+            'name' => 'Sumbermanjing Wetan',
+            'source_file' => 'DATABASE_LAKMUD_Sumbermanjing_Wetan.xlsx',
+        ]);
+    }
+
     public function test_dry_run_reports_counts_without_writing(): void
     {
         $this->template();
@@ -140,17 +165,20 @@ class ImportWilayahMooraCommandTest extends TestCase
         $this->template();
         $directory = $this->directory();
         WilayahWorkbookFactory::make($directory.DIRECTORY_SEPARATOR.'DATABASE_LAKMUD_Ampelgading.xlsx', 2);
-        file_put_contents($directory.DIRECTORY_SEPARATOR.'DATABASE_LAKMUD_Rusak.xlsx', 'bukan workbook');
+        file_put_contents($directory.DIRECTORY_SEPARATOR.'DATABASE_LAKMUD_A_Rusak.xlsx', 'bukan workbook');
 
         $this->artisan('lakmud:import-wilayah', [
             '--path' => $directory,
         ])
+            ->expectsOutputToContain('DATABASE_LAKMUD_A_Rusak.xlsx: gagal')
             ->expectsOutputToContain('Ampelgading: 2 peserta')
-            ->expectsOutputToContain('DATABASE_LAKMUD_Rusak.xlsx: gagal')
             ->expectsOutputToContain('Selesai: 1 berhasil, 1 gagal')
             ->assertFailed();
 
-        $this->assertSame(1, DB::table('lakmud_events')->whereNotNull('source_file')->count());
+        $this->assertDatabaseHas('lakmud_events', [
+            'name' => 'Ampelgading',
+            'source_file' => 'DATABASE_LAKMUD_Ampelgading.xlsx',
+        ]);
     }
 
     private function template(): LakmudEvent
