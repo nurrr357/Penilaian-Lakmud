@@ -22,6 +22,14 @@
         'locked' => 'finalized',
         default => 'archived',
     };
+    $rumusDetail = [
+        ['D_j=\\sqrt{\\sum_{i=1}^{m}x_{ij}^{2}}', 'Penyebut normalisasi setiap kriteria.'],
+        ['x_{ij}^{*}=\\frac{x_{ij}}{D_j}', 'Nilai normalisasi alternatif ke-i pada kriteria ke-j.'],
+        ['v_{ij}=w_j\\,x_{ij}^{*}', 'Nilai terbobot alternatif ke-i pada kriteria ke-j.'],
+        ['Y_i^{+}=\\sum_{j=2}^{6}w_j\\,x_{ij}^{*}', 'Total nilai terbobot kriteria benefit C2 sampai C6.'],
+        ['Y_i^{-}=w_1\\,x_{i1}^{*}', 'Total nilai terbobot kriteria cost C1.'],
+        ['Y_i=Y_i^{+}-Y_i^{-}', 'Nilai optimasi akhir alternatif ke-i.'],
+    ];
 @endphp
 <div class="page-header">
 <div>
@@ -64,7 +72,7 @@
 <div class="table-wrap" tabindex="0" role="region" aria-label="Rincian peringkat Spearman per peserta">
 <table class="lak-table">
 <caption class="visually-hidden">Nilai 5 Aspek, rank 5 Aspek, Yi MOORA, rank MOORA, selisih peringkat, dan selisih kuadrat per peserta</caption>
-<thead><tr><th scope="col">No</th><th scope="col">Nama</th><th scope="col">Nilai 5 Aspek</th><th scope="col">Rank 5 Aspek</th><th scope="col">Yi MOORA</th><th scope="col">Rank MOORA</th><th scope="col">d</th><th scope="col">d kuadrat</th></tr></thead>
+<thead><tr><th scope="col">No</th><th scope="col">Nama</th><th scope="col">Nilai 5 Aspek</th><th scope="col">Rank 5 Aspek</th><th scope="col">Yi MOORA</th><th scope="col">Rank MOORA</th><th scope="col">d</th><th scope="col">d kuadrat</th><th scope="col">Detail</th></tr></thead>
 <tbody>
 @foreach($listing as $row)
 <tr>
@@ -76,6 +84,7 @@
 <td>{{ $rank($row['rank_moora']) }}</td>
 <td>{{ $delta($row['d']) }}</td>
 <td>{{ $delta($row['d2']) }}</td>
+<td><button type="button" class="lak-btn lak-btn--outlined lak-btn--sm" data-modal-open="spearman-detail-{{ $row['event_participant_id'] }}" aria-label="Lihat detail {{ $row['name'] }}"><md-icon aria-hidden="true">visibility</md-icon>Detail</button><template id="spearman-detail-{{ $row['event_participant_id'] }}">@include('partials.spearman-detail-template', ['row' => $row, 'run' => $run, 'rumus' => $rumusDetail])</template></td>
 </tr>
 @endforeach
 </tbody>
@@ -156,64 +165,9 @@
 </section>
 @endif
 
-@if($comparison !== null)
-<section class="lak-card" aria-labelledby="spearman-validation-title">
-<h2 class="lak-card__title" id="spearman-validation-title">Validasi Excel vs Web</h2>
-@if($comparison['total'] === 0)
-<div class="lak-alert lak-alert--info" role="status">Belum ada peserta yang bisa dibandingkan pada perhitungan ini.</div>
-@elseif($comparison['compared'] === 0)
-<div class="lak-alert lak-alert--warning" role="status">Belum ada peserta dengan snapshot Excel dan hasil web yang lengkap. {{ number_format((int) $comparison['missing_results'], 0, ',', '.') }} peserta tanpa hasil web dan {{ number_format((int) $comparison['missing_snapshots'], 0, ',', '.') }} peserta tanpa snapshot Excel.</div>
-@else
-<p class="subtitle">Snapshot Excel MOORA dibanding hasil web terbaru. {{ number_format((int) $comparison['compared'], 0, ',', '.') }} dari {{ number_format((int) $comparison['total'], 0, ',', '.') }} peserta punya data lengkap.</p>
-@if($comparison['missing_results'] > 0 || $comparison['missing_snapshots'] > 0)
-<div class="lak-alert lak-alert--warning" role="status">{{ number_format((int) $comparison['missing_results'], 0, ',', '.') }} peserta tanpa hasil web dan {{ number_format((int) $comparison['missing_snapshots'], 0, ',', '.') }} peserta tanpa snapshot Excel. Baris tanpa pasangan tidak dihitung.</div>
-@endif
-<div class="lak-metric-grid">
-<section class="lak-card lak-metric">
-<p class="lak-metric__label">Peserta dibandingkan</p>
-<p class="lak-metric__value">{{ number_format((int) $comparison['compared'], 0, ',', '.') }}</p>
-<p class="lak-metric__note">dari {{ number_format((int) $comparison['total'], 0, ',', '.') }} peserta kegiatan</p>
-</section>
-<section class="lak-card lak-metric">
-<p class="lak-metric__label">Kriteria cocok</p>
-<p class="lak-metric__value">{{ number_format((int) $comparison['compared'] - (int) $comparison['criteria_mismatches'], 0, ',', '.') }}</p>
-<p class="lak-metric__note">{{ number_format((int) $comparison['criteria_mismatches'], 0, ',', '.') }} selisih dari {{ number_format((int) $comparison['compared'], 0, ',', '.') }} peserta</p>
-</section>
-<section class="lak-card lak-metric">
-<p class="lak-metric__label">Rank cocok</p>
-<p class="lak-metric__value">{{ $comparison['rank_match_percent'] === null ? '-' : $decimal((float) $comparison['rank_match_percent'], 2).'%' }}</p>
-<p class="lak-metric__note">{{ number_format((int) $comparison['compared'] - (int) $comparison['rank_mismatches'], 0, ',', '.') }} dari {{ number_format((int) $comparison['compared'], 0, ',', '.') }} peserta</p>
-</section>
-<section class="lak-card lak-metric">
-<p class="lak-metric__label">Max ΔYi</p>
-<p class="lak-metric__value">{{ $deltaValue((float) $comparison['max_yi_delta']) }}</p>
-<p class="lak-metric__note">selisih Yi terbesar</p>
-</section>
-</div>
-@if($comparison['rows'] !== [])
-<div class="table-wrap" tabindex="0" role="region" aria-label="Selisih terbesar hasil Excel dan web">
-<table class="lak-table">
-<caption class="visually-hidden">Dua puluh baris dengan selisih terbesar atau pasangan data yang tidak lengkap</caption>
-<thead><tr><th scope="col">Nama</th><th scope="col">Rank Excel</th><th scope="col">Rank Web</th><th scope="col">Yi Excel</th><th scope="col">Yi Web</th><th scope="col">Delta Yi</th><th scope="col">Delta normalisasi</th><th scope="col">Kriteria</th></tr></thead>
-<tbody>
-@foreach($comparison['rows'] as $row)
-<tr>
-<th scope="row">{{ $row['name'] }}</th>
-<td>{{ $row['rank_excel'] === null ? '-' : number_format((int) $row['rank_excel'], 0, ',', '.') }}</td>
-<td>{{ $row['rank_web'] === null ? '-' : number_format((int) $row['rank_web'], 0, ',', '.') }}</td>
-<td>{{ $row['yi_excel'] === null ? '-' : $decimal((float) $row['yi_excel'], 8) }}</td>
-<td>{{ $row['yi_web'] === null ? '-' : $decimal((float) $row['yi_web'], 8) }}</td>
-<td>{{ $row['has_snapshot'] && $row['has_result'] ? $deltaValue(abs((float) $row['yi_excel'] - (float) $row['yi_web'])) : '-' }}</td>
-<td>{{ $row['has_snapshot'] && $row['has_result'] ? $deltaValue((float) $row['max_normalized_delta']) : '-' }}</td>
-<td>{{ $row['has_snapshot'] && $row['has_result'] ? ($row['criteria_match'] ? 'Cocok' : 'Berbeda') : 'Tidak ada' }}</td>
-</tr>
-@endforeach
-</tbody>
-</table>
-</div>
-@endif
-@endif
-</section>
-@endif
+<dialog class="lak-modal" id="spearman-detail-modal" aria-labelledby="spearman-detail-modal-title" data-modal>
+<div class="lak-modal__head"><h2 class="lak-modal__title" id="spearman-detail-modal-title">Detail nilai peserta</h2><button type="button" class="app-icon-btn" data-modal-close aria-label="Tutup detail"><md-icon aria-hidden="true">close</md-icon></button></div>
+<div class="lak-modal__body" data-modal-body></div>
+</dialog>
 @endif
 @endsection

@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Spearman\SpearmanCalculator;
 use App\Services\Spearman\SpearmanChart;
-use App\Services\Wilayah\MooraExcelComparison;
+use App\Services\Spearman\SpearmanParticipantDetail;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -106,6 +106,16 @@ class SpearmanEvaluationController extends Controller
             ['path' => $request->url(), 'query' => $request->query()],
         );
 
+        if ($event) {
+            $details = (new SpearmanParticipantDetail)->forParticipants(
+                $event->id,
+                collect($listing->items())->pluck('event_participant_id')->all(),
+            );
+            $listing->setCollection(collect($listing->items())->map(
+                fn (array $row): array => $row + ['detail' => $details[$row['event_participant_id']] ?? []],
+            )->values());
+        }
+
         return view('spearman', [
             'title' => 'Evaluasi Spearman',
             'events' => $events,
@@ -115,7 +125,6 @@ class SpearmanEvaluationController extends Controller
             'listing' => $listing,
             'resultCount' => $rows->count(),
             'q' => $q,
-            'comparison' => $run ? (new MooraExcelComparison)->forEvent($event->id) : null,
             'scatter' => $scatter,
             'histogram' => $histogram,
             'page' => 'spearman',
@@ -123,7 +132,7 @@ class SpearmanEvaluationController extends Controller
     }
 
     /**
-     * @return Collection<int, array{no: int, name: string, template_value: float, yi: float, rank_moora: float|null, rank_template: float|null, d: float|null, d2: float|null}>
+     * @return Collection<int, array{no: int, event_participant_id: int, name: string, template_value: float, criteria: array<int, float>, normalized: array<int, float>, weighted: array<int, float>, stored_rank: int, yi: float, rank_moora: float|null, rank_template: float|null, d: float|null, d2: float|null}>
      */
     private function rows(int $runId): Collection
     {
@@ -134,7 +143,11 @@ class SpearmanEvaluationController extends Controller
             ->orderBy('results.rank')
             ->orderBy('registrations.id')
             ->get([
+                'results.event_participant_id',
                 'results.criteria',
+                'results.normalized',
+                'results.weighted',
+                'results.rank',
                 'results.yi',
                 'participants.full_name as name',
             ])
@@ -145,9 +158,14 @@ class SpearmanEvaluationController extends Controller
 
                 return [
                     'no' => $index + 1,
+                    'event_participant_id' => (int) $row->event_participant_id,
                     'name' => (string) $row->name,
                     // Excel membagi total 5 aspek dengan 15 materi, bukan dengan 5 aspek.
                     'template_value' => array_sum($benefit) / 15,
+                    'criteria' => $criteria,
+                    'normalized' => array_values(json_decode((string) $row->normalized, true) ?: []),
+                    'weighted' => array_values(json_decode((string) $row->weighted, true) ?: []),
+                    'stored_rank' => (int) $row->rank,
                     'yi' => (float) $row->yi,
                     'rank_template' => null,
                     'rank_moora' => null,

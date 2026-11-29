@@ -69,23 +69,26 @@ class SpearmanPageTest extends TestCase
             ->assertViewHas('events', fn ($events) => $events->pluck('name')->all() === ['Prambon', 'Lakmud', 'Ampelgading', 'Pacitan']);
     }
 
-    public function test_event_with_snapshot_shows_validation_block(): void
+    public function test_detail_modal_shows_excel_total_and_material_values(): void
     {
         ['ampelgading' => $ampelgading] = $this->fixture();
+        $registration = DB::table('event_participants')
+            ->where('lakmud_event_id', $ampelgading->id)
+            ->orderBy('id')
+            ->first();
+        $this->addMaterialsAndInputs($ampelgading, (int) $registration->id);
 
-        $response = $this->actingAs($this->operator())
-            ->get('/evaluasi-spearman?event_id='.$ampelgading->id);
-
-        $response->assertOk()
-            ->assertSee('Ampelgading')
-            ->assertSee('Validasi Excel vs Web')
-            ->assertSee('100,00%')
-            ->assertSee('Peserta dibandingkan')
-            ->assertSeeInOrder(['Validasi Excel vs Web', '100,00%'])
-            ->assertSee('Max ΔYi')
-            ->assertViewHas('event', fn ($event) => $event->name === 'Ampelgading')
-            ->assertViewHas('comparison', fn ($comparison) => $comparison !== null && $comparison['total'] === 10)
-            ->assertViewHas('analysis', fn ($analysis) => $analysis['n'] === 10);
+        $this->actingAs($this->operator())
+            ->get('/evaluasi-spearman?event_id='.$ampelgading->id)
+            ->assertOk()
+            ->assertDontSee('Validasi Excel vs Web')
+            ->assertSee('data-modal-open="spearman-detail-'.$registration->id.'"', false)
+            ->assertSee('Total Aspek: Excel dan Web')
+            ->assertSee('Nilai 15 Materi dari Excel')
+            ->assertSee('Materi 1')
+            ->assertSee('Rumus Perhitungan')
+            ->assertSee('Substitusi Nilai per Kriteria')
+            ->assertSee('spearman-detail-modal', false);
     }
 
     public function test_search_filters_by_participant_name_without_changing_analysis(): void
@@ -156,16 +159,19 @@ class SpearmanPageTest extends TestCase
             ->assertViewHas('listing', fn ($listing) => $listing->total() === 2);
     }
 
-    public function test_event_without_snapshot_hides_validation_block(): void
+    public function test_validation_block_is_absent_for_all_events(): void
     {
-        $this->fixture();
+        ['ampelgading' => $ampelgading] = $this->fixture();
 
-        $this->actingAs($this->operator())
-            ->get('/evaluasi-spearman')
+        $this->actingAs($this->operator());
+
+        $this->get('/evaluasi-spearman')
             ->assertOk()
-            ->assertDontSee('Validasi Excel vs Web')
-            ->assertDontSee('Snapshot Excel belum tersedia untuk kegiatan ini.')
-            ->assertViewHas('comparison', fn ($comparison) => $comparison === null);
+            ->assertDontSee('Validasi Excel vs Web');
+
+        $this->get('/evaluasi-spearman?event_id='.$ampelgading->id)
+            ->assertOk()
+            ->assertDontSee('Validasi Excel vs Web');
     }
 
     public function test_latest_run_is_used_when_event_has_multiple_runs(): void
@@ -362,6 +368,51 @@ class SpearmanPageTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+    }
+
+    private function addMaterialsAndInputs(LakmudEvent $event, int $eventParticipantId): void
+    {
+        $now = now();
+
+        for ($sequence = 1; $sequence <= 15; $sequence++) {
+            $materialId = DB::table('event_materials')->insertGetId([
+                'lakmud_event_id' => $event->id,
+                'sequence' => $sequence,
+                'name' => 'Materi '.$sequence,
+                'is_active' => true,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            DB::table('attendance_records')->insert([
+                'event_participant_id' => $eventParticipantId,
+                'event_material_id' => $materialId,
+                'status' => 'present',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            foreach (['pretest' => 15, 'posttest' => 17] as $type => $score) {
+                DB::table('assessment_scores')->insert([
+                    'event_participant_id' => $eventParticipantId,
+                    'event_material_id' => $materialId,
+                    'assessment_type' => $type,
+                    'score' => $score,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            DB::table('moora_aspect_scores')->insert([
+                'event_participant_id' => $eventParticipantId,
+                'event_material_id' => $materialId,
+                'activity' => 12,
+                'ethics' => 13,
+                'understanding' => 14,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
     }
 
     private function makeEvent(string $name, int $participants, bool $withSnapshot = false, bool $swapMiddle = false): LakmudEvent
