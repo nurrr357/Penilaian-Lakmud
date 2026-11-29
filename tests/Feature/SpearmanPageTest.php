@@ -49,6 +49,7 @@ class SpearmanPageTest extends TestCase
             ->assertViewHas('analysis', fn ($analysis) => $analysis['n'] === 10 && abs($analysis['rho'] - 1.0) < 1e-9)
             ->assertViewHas('listing', fn ($listing) => $listing->total() === 10
                 && count($listing) === 10
+                && abs($listing->items()[0]['template_value'] - (445 / 15)) < 1e-9
                 && $listing->items()[0]['rank_template'] === 1.0
                 && $listing->items()[0]['rank_moora'] === 1.0
                 && $listing->items()[0]['d'] === 0.0);

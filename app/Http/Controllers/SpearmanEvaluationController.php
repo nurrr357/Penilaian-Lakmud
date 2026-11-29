@@ -146,7 +146,8 @@ class SpearmanEvaluationController extends Controller
                 return [
                     'no' => $index + 1,
                     'name' => (string) $row->name,
-                    'template_value' => array_sum($benefit) / count($benefit),
+                    // Excel membagi total 5 aspek dengan 15 materi, bukan dengan 5 aspek.
+                    'template_value' => array_sum($benefit) / 15,
                     'yi' => (float) $row->yi,
                     'rank_template' => null,
                     'rank_moora' => null,
