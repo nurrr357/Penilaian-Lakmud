@@ -399,6 +399,14 @@ a.pagination__item:hover { background: var(--lakmud-surface-container-high); }
 .lak-chart__swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; }
 .lak-chart__swatch--ok { background: var(--lakmud-success); }
 .lak-chart__swatch--no { background: var(--lakmud-error); }
+.spearman-chart { display: block; width: 100%; height: auto; margin-top: 12px; overflow: visible; }
+.spearman-chart__axis { stroke: var(--lakmud-outline); stroke-width: 1; }
+.spearman-chart__grid { stroke: var(--lakmud-outline-variant); stroke-width: 1; stroke-dasharray: 4 4; }
+.spearman-chart__tick { fill: var(--lakmud-on-surface-variant); font-family: var(--lakmud-font); font-size: 12px; font-variant-numeric: tabular-nums; }
+.spearman-chart__label { fill: var(--lakmud-on-surface-variant); font-family: var(--lakmud-font); font-size: 12px; font-weight: 600; }
+.spearman-chart__point { fill: var(--lakmud-primary); fill-opacity: .55; }
+.spearman-chart__diagonal { stroke: var(--lakmud-info); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.spearman-chart__bar { fill: var(--lakmud-primary); fill-opacity: .8; }
 .lak-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px 24px; margin: 0; }
 .lak-dl dt { font-size: 12px; font-weight: 600; color: var(--lakmud-on-surface-variant); margin-bottom: 2px; }
 .lak-dl dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }

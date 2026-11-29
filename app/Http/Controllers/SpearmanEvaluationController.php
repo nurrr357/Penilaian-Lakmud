@@ -2,81 +2,86 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Spearman\SpearmanCalculator;
+use App\Services\Spearman\SpearmanChart;
+use App\Services\Wilayah\MooraExcelComparison;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class SpearmanEvaluationController extends Controller
 {
-    /**
-     * Halaman evaluasi Spearman memakai berkas data statis, bukan tabel database.
-     * Pencarian dan paginasi dilakukan di memori mengikuti pola PanelController
-     * supaya kontrol tabel yang sama tetap berperilaku sama.
-     */
     public function __invoke(Request $request): View
     {
-        $path = database_path('data/spearman.json');
+        $events = DB::table('lakmud_events as events')
+            ->whereExists(function ($query): void {
+                $query->selectRaw('1')->from('moora_runs')->whereColumn('moora_runs.lakmud_event_id', 'events.id');
+            })
+            ->orderBy('events.id')
+            ->get(['events.id', 'events.name']);
 
-        if (! is_file($path)) {
-            abort(500, 'Data evaluasi Spearman tidak ditemukan di database/data/spearman.json.');
+        $requestedId = $request->integer('event_id');
+        $event = null;
+
+        if ($requestedId > 0) {
+            $event = DB::table('lakmud_events')->where('id', $requestedId)->first(['id', 'name']);
+            abort_unless($event, 404);
+        } else {
+            $event = $events->firstWhere('name', 'Lakmud') ?? $events->first();
         }
 
-        $data = json_decode((string) file_get_contents($path), true);
-        $invalid = 'Data evaluasi Spearman tidak valid. Periksa struktur database/data/spearman.json.';
-
-        if (! is_array($data) || ! isset($data['meta'], $data['rows']) || ! is_array($data['meta']) || ! is_array($data['rows'])) {
-            abort(500, $invalid);
+        if ($event && $events->doesntContain('id', $event->id)) {
+            $events = $events->prepend($event)->values();
         }
 
-        $requiredArrays = ['method', 'sources', 'match_audit', 'repeated_matches', 'conclusion'];
-        foreach ($requiredArrays as $key) {
-            if (! isset($data[$key]) || ! is_array($data[$key])) {
-                abort(500, $invalid);
-            }
-        }
+        $run = $event
+            ? DB::table('moora_runs')->where('lakmud_event_id', $event->id)->latest('id')->first()
+            : null;
 
-        $metaKeys = array_flip(['n', 'rho', 'p_value', 'ci_low', 'ci_high', 'rho_squared']);
-        $rowKeys = array_flip(['no', 'name', 'certificate', 'template_value', 'rank_template', 'yi_moora', 'rank_moora', 'd', 'd2', 'match_method']);
-        $sectionKeys = [
-            'method' => array_flip(['term', 'description']),
-            'sources' => array_flip(['workbook', 'sheet', 'description', 'count']),
-            'match_audit' => array_flip(['method', 'count']),
-            'repeated_matches' => array_flip(['no_lakmud', 'name', 'no_moora', 'method']),
-        ];
+        $rows = $run ? $this->rows($run->id) : collect();
+        $analysis = null;
+        $scatter = null;
+        $histogram = null;
 
-        if (array_diff_key($metaKeys, $data['meta']) !== []) {
-            abort(500, $invalid);
-        }
+        if ($rows->count() >= 3) {
+            $analysis = (new SpearmanCalculator)->analyze(
+                $rows->pluck('template_value')->all(),
+                $rows->pluck('yi')->all(),
+            );
+            $rows = $rows->map(function (array $row, int $index) use ($analysis): array {
+                $difference = $analysis['x_ranks'][$index] - $analysis['y_ranks'][$index];
 
-        foreach ($data['rows'] as $row) {
-            if (! is_array($row) || array_diff_key($rowKeys, $row) !== []) {
-                abort(500, $invalid);
-            }
-        }
+                return [
+                    ...$row,
+                    'rank_template' => $analysis['x_ranks'][$index],
+                    'rank_moora' => $analysis['y_ranks'][$index],
+                    'd' => $difference,
+                    'd2' => $difference ** 2,
+                ];
+            })->values();
 
-        foreach ($sectionKeys as $section => $keys) {
-            foreach ($data[$section] as $item) {
-                if (! is_array($item) || array_diff_key($keys, $item) !== []) {
-                    abort(500, $invalid);
-                }
-            }
-        }
-
-        foreach ($data['conclusion'] as $paragraph) {
-            if (! is_string($paragraph)) {
-                abort(500, $invalid);
-            }
+            $chart = new SpearmanChart;
+            $scatter = $chart->scatter(
+                $rows->map(fn (array $row): array => [$row['rank_template'], $row['rank_moora']])->all(),
+                "Diagram sebar peringkat kegiatan {$event->name} untuk {$analysis['n']} peserta.",
+            );
+            $histogram = $chart->histogram(
+                $rows->map(fn (array $row): float => abs($row['d']))->all(),
+                10,
+                "Histogram selisih absolut peringkat kegiatan {$event->name} untuk {$analysis['n']} peserta.",
+            );
         }
 
         $q = mb_substr(trim($request->string('q')->toString()), 0, 200);
-        $rows = collect($data['rows'])->filter(fn (array $row): bool => $q === ''
-            || mb_stripos((string) ($row['name'] ?? ''), $q) !== false
-            || mb_stripos((string) ($row['certificate'] ?? ''), $q) !== false)->values();
+        $filtered = $rows->filter(fn (array $row): bool => $q === ''
+            || mb_stripos($row['name'], $q) !== false)->values();
         $perPage = in_array($request->integer('per_page'), [10, 25, 50], true) ? $request->integer('per_page') : 10;
-        $number = min(max(1, $request->integer('page', 1)), max(1, (int) ceil($rows->count() / $perPage)));
+        $number = min(max(1, $request->integer('page', 1)), max(1, (int) ceil($filtered->count() / $perPage)));
         $listing = new LengthAwarePaginator(
-            $rows->forPage($number, $perPage)->values(),
-            $rows->count(),
+            $filtered->forPage($number, $perPage)->values(),
+            $filtered->count(),
             $perPage,
             $number,
             ['path' => $request->url(), 'query' => $request->query()],
@@ -84,10 +89,51 @@ class SpearmanEvaluationController extends Controller
 
         return view('spearman', [
             'title' => 'Evaluasi Spearman',
-            'data' => $data,
+            'events' => $events,
+            'event' => $event,
+            'run' => $run,
+            'analysis' => $analysis,
             'listing' => $listing,
+            'resultCount' => $rows->count(),
             'q' => $q,
-            'event' => null,
+            'comparison' => $run ? (new MooraExcelComparison)->forEvent($event->id) : null,
+            'scatter' => $scatter,
+            'histogram' => $histogram,
+            'page' => 'spearman',
         ]);
+    }
+
+    /**
+     * @return Collection<int, array{no: int, name: string, template_value: float, yi: float, rank_moora: float|null, rank_template: float|null, d: float|null, d2: float|null}>
+     */
+    private function rows(int $runId): Collection
+    {
+        return DB::table('moora_results as results')
+            ->join('event_participants as registrations', 'registrations.id', '=', 'results.event_participant_id')
+            ->join('participants', 'participants.id', '=', 'registrations.participant_id')
+            ->where('results.moora_run_id', $runId)
+            ->orderBy('results.rank')
+            ->orderBy('registrations.id')
+            ->get([
+                'results.criteria',
+                'results.yi',
+                'participants.full_name as name',
+            ])
+            ->values()
+            ->map(function (object $row, int $index): array {
+                $criteria = array_values(json_decode((string) $row->criteria, true) ?: []);
+                $benefit = array_map(fn (int $criterion): float => (float) ($criteria[$criterion] ?? 0.0), [1, 2, 3, 4, 5]);
+
+                return [
+                    'no' => $index + 1,
+                    'name' => (string) $row->name,
+                    'template_value' => array_sum($benefit) / count($benefit),
+                    'yi' => (float) $row->yi,
+                    'rank_template' => null,
+                    'rank_moora' => null,
+                    'd' => null,
+                    'd2' => null,
+                ];
+            });
     }
 }

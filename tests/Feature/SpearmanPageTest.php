@@ -2,13 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Models\LakmudEvent;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class SpearmanPageTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private function operator(): User
     {
@@ -28,71 +30,280 @@ class SpearmanPageTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_operator_sees_summary_charts_and_table(): void
+    public function test_default_page_shows_lakmud_selector_and_dynamic_analysis(): void
     {
+        $this->fixture();
+
         $response = $this->actingAs($this->operator())->get('/evaluasi-spearman');
 
         $response->assertOk()
-            ->assertSee('Evaluasi Spearman')
-            ->assertSee('Template 5 Aspek vs MOORA 6 Kriteria')
-            ->assertSee('702')
-            ->assertSee('0,3744')
-            ->assertSee('8,82e-25')
-            ->assertSee('14,02%')
-            ->assertSee('MOORA 6')
-            ->assertSee('spearman-scatter.png', false)
-            ->assertSee('spearman-histogram.png', false)
-            ->assertSee('77,666667')
-            ->assertSee('0,03278270')
-            ->assertSee('<th scope="col">No</th><th scope="col">Metode</th><th scope="col">Jumlah</th><th scope="col">Keterangan</th>', false)
-            ->assertSee('<th scope="col">No LAKMUD</th><th scope="col">Nama</th><th scope="col">No MOORA</th><th scope="col">Metode</th>', false)
-            ->assertDontSee('No HP')
-            ->assertDontSee('85730047715')
-            ->assertViewHas('listing', fn ($rows) => count($rows) === 10 && $rows->total() === 702)
-            ->assertViewHas('event', fn ($event) => $event === null);
+            ->assertSee('<select', false)
+            ->assertSee('Lakmud')
+            ->assertSee('Spearman 5 Aspek vs MOORA')
+            ->assertSee('1,0000')
+            ->assertSee('<svg', false)
+            ->assertSee('role="img"', false)
+            ->assertSee('aria-label="Diagram sebar peringkat kegiatan Lakmud untuk 10 peserta."', false)
+            ->assertViewHas('event', fn ($event) => $event->name === 'Lakmud')
+            ->assertViewHas('analysis', fn ($analysis) => $analysis['n'] === 10 && abs($analysis['rho'] - 1.0) < 1e-9)
+            ->assertViewHas('listing', fn ($listing) => $listing->total() === 10
+                && count($listing) === 10
+                && $listing->items()[0]['rank_template'] === 1.0
+                && $listing->items()[0]['rank_moora'] === 1.0
+                && $listing->items()[0]['d'] === 0.0);
     }
 
-    public function test_search_filters_by_name_and_formats_tied_ranks(): void
+    public function test_event_selector_lists_only_events_with_results(): void
     {
-        $this->actingAs($this->operator());
+        $this->fixture();
 
-        $this->get('/evaluasi-spearman?q='.urlencode("A'IMATUL"))
+        $this->actingAs($this->operator())
+            ->get('/evaluasi-spearman')
             ->assertOk()
-            ->assertSee("A'IMATUL MUKHOFININGTIAS")
-            ->assertDontSee('ZUMROTUL')
-            ->assertViewHas('listing', fn ($rows) => count($rows) === 1 && $rows->total() === 1);
-
-        $this->get('/evaluasi-spearman?q='.urlencode('853/LAKMUD/35.07/74.55/III/2023'))
-            ->assertOk()
-            ->assertSee('ADE CINTA OKTAVIANI')
-            ->assertDontSee('ZUMROTUL')
-            ->assertViewHas('listing', fn ($rows) => count($rows) === 1 && $rows->total() === 1);
-
-        $this->get('/evaluasi-spearman?q=ZUMROTUL')
-            ->assertOk()
-            ->assertSee('ZUMROTUL KURNIA')
-            ->assertSee('463,5');
+            ->assertSee('Ampelgading')
+            ->assertSee('Pacitan')
+            ->assertDontSee('Blitar')
+            ->assertViewHas('events', fn ($events) => $events->pluck('name')->all() === ['Lakmud', 'Ampelgading', 'Pacitan']);
     }
 
-    public function test_per_page_accepts_only_supported_sizes_and_page_is_clamped(): void
+    public function test_event_with_snapshot_shows_validation_block(): void
     {
+        ['ampelgading' => $ampelgading] = $this->fixture();
+
+        $response = $this->actingAs($this->operator())
+            ->get('/evaluasi-spearman?event_id='.$ampelgading->id);
+
+        $response->assertOk()
+            ->assertSee('Ampelgading')
+            ->assertSee('Validasi Excel vs Web')
+            ->assertSee('100,00%')
+            ->assertSeeInOrder(['Validasi Excel vs Web', '100,00%'])
+            ->assertSee('Max ΔYi')
+            ->assertViewHas('event', fn ($event) => $event->name === 'Ampelgading')
+            ->assertViewHas('comparison', fn ($comparison) => $comparison !== null && $comparison['total'] === 10)
+            ->assertViewHas('analysis', fn ($analysis) => $analysis['n'] === 10);
+    }
+
+    public function test_search_filters_by_participant_name_without_changing_analysis(): void
+    {
+        $this->fixture();
+
         $this->actingAs($this->operator());
 
-        $this->get('/evaluasi-spearman?per_page=25')
+        $this->get('/evaluasi-spearman?q='.urlencode('PESERTA 3'))
             ->assertOk()
-            ->assertViewHas('listing', fn ($rows) => $rows->perPage() === 25 && $rows->total() === 702 && count($rows) === 25);
+            ->assertSee('PESERTA 3')
+            ->assertDontSee('PESERTA 4')
+            ->assertViewHas('listing', fn ($listing) => $listing->total() === 1 && count($listing) === 1)
+            ->assertViewHas('analysis', fn ($analysis) => $analysis['n'] === 10);
 
-        $this->get('/evaluasi-spearman?per_page=99&page=9999')
+        $this->get('/evaluasi-spearman?q='.urlencode('TIDAK ADA'))
             ->assertOk()
-            ->assertViewHas('listing', fn ($rows) => $rows->perPage() === 10 && $rows->currentPage() === 71 && count($rows) === 2);
+            ->assertSee('Tidak ada data sesuai pencarian.')
+            ->assertViewHas('listing', fn ($listing) => $listing->total() === 0);
+    }
+
+    public function test_per_page_and_page_are_clamped_to_supported_range(): void
+    {
+        $event = $this->makeEvent('Pagination', 12);
+
+        $this->actingAs($this->operator());
+
+        $this->get('/evaluasi-spearman?event_id='.$event->id.'&per_page=10&page=2')
+            ->assertOk()
+            ->assertSee('Halaman 2 dari 2')
+            ->assertViewHas('listing', fn ($listing) => $listing->total() === 12 && $listing->currentPage() === 2 && count($listing) === 2);
+
+        $this->get('/evaluasi-spearman?event_id='.$event->id.'&per_page=25')
+            ->assertOk()
+            ->assertViewHas('listing', fn ($listing) => $listing->perPage() === 25 && $listing->total() === 12 && count($listing) === 12);
+
+        $this->get('/evaluasi-spearman?event_id='.$event->id.'&per_page=99&page=9999')
+            ->assertOk()
+            ->assertViewHas('listing', fn ($listing) => $listing->perPage() === 10 && $listing->currentPage() === 2 && count($listing) === 2);
+    }
+
+    public function test_event_without_results_shows_empty_state(): void
+    {
+        ['empty' => $empty] = $this->fixture();
+
+        $this->actingAs($this->operator())
+            ->get('/evaluasi-spearman?event_id='.$empty->id)
+            ->assertOk()
+            ->assertSee('Blitar')
+            ->assertSee('<option value="'.$empty->id.'" selected>Blitar</option>', false)
+            ->assertSee('Belum ada hasil MOORA untuk kegiatan ini.')
+            ->assertViewHas('event', fn ($event) => $event->name === 'Blitar')
+            ->assertViewHas('run', null)
+            ->assertViewHas('analysis', null)
+            ->assertViewHas('listing', fn ($listing) => $listing->total() === 0);
+    }
+
+    public function test_event_with_less_than_three_results_shows_message_without_charts(): void
+    {
+        ['small' => $small] = $this->fixture();
+
+        $this->actingAs($this->operator())
+            ->get('/evaluasi-spearman?event_id='.$small->id)
+            ->assertOk()
+            ->assertSee('Minimal 3 peserta')
+            ->assertDontSee('<svg', false)
+            ->assertViewHas('analysis', null)
+            ->assertViewHas('listing', fn ($listing) => $listing->total() === 2);
+    }
+
+    public function test_event_without_snapshot_shows_validation_info(): void
+    {
+        $this->fixture();
+
+        $this->actingAs($this->operator())
+            ->get('/evaluasi-spearman')
+            ->assertOk()
+            ->assertSee('Validasi Excel vs Web')
+            ->assertSee('Snapshot Excel belum tersedia untuk kegiatan ini.')
+            ->assertViewHas('comparison', fn ($comparison) => $comparison === null);
+    }
+
+    public function test_default_falls_back_to_first_event_with_results_when_lakmud_is_absent(): void
+    {
+        $ampelgading = $this->makeEvent('Ampelgading', 3);
+        $this->makeEvent('Pacitan', 3);
+
+        $this->actingAs($this->operator())
+            ->get('/evaluasi-spearman')
+            ->assertOk()
+            ->assertViewHas('event', fn ($event) => $event->id === $ampelgading->id);
+    }
+
+    public function test_page_does_not_depend_on_static_spearman_json(): void
+    {
+        $this->fixture();
+
+        $this->assertFileDoesNotExist(database_path('data/spearman.json'));
+
+        $this->actingAs($this->operator())
+            ->get('/evaluasi-spearman')
+            ->assertOk()
+            ->assertDontSee('spearman-scatter.png')
+            ->assertDontSee('spearman-histogram.png');
     }
 
     public function test_menu_places_spearman_after_hasil_perangkingan(): void
     {
-        $response = $this->actingAs($this->operator())->get('/evaluasi-spearman');
+        $this->fixture();
 
-        $response->assertOk()
+        $this->actingAs($this->operator())
+            ->get('/evaluasi-spearman')
+            ->assertOk()
             ->assertSeeInOrder(['Hasil Perangkingan', 'Evaluasi Spearman'])
             ->assertSee('href="/evaluasi-spearman"', false);
+    }
+
+    /**
+     * @return array{lakmud: LakmudEvent, ampelgading: LakmudEvent, small: LakmudEvent, empty: LakmudEvent}
+     */
+    private function fixture(): array
+    {
+        return [
+            'lakmud' => $this->makeEvent('Lakmud', 10),
+            'ampelgading' => $this->makeEvent('Ampelgading', 10, withSnapshot: true, swapMiddle: true),
+            'small' => $this->makeEvent('Pacitan', 2),
+            'empty' => LakmudEvent::create([
+                'name' => 'Blitar',
+                'organization' => 'PC IPNU Kabupaten Malang',
+                'venue' => 'Aula PCNU',
+                'start_date' => '2026-01-05',
+                'end_date' => '2026-01-06',
+            ]),
+        ];
+    }
+
+    private function makeEvent(string $name, int $participants, bool $withSnapshot = false, bool $swapMiddle = false): LakmudEvent
+    {
+        $event = LakmudEvent::create([
+            'name' => $name,
+            'organization' => 'PC IPNU Kabupaten Malang',
+            'venue' => 'Aula PCNU',
+            'start_date' => '2026-01-05',
+            'end_date' => '2026-01-06',
+        ]);
+
+        $runId = DB::table('moora_runs')->insertGetId([
+            'lakmud_event_id' => $event->id,
+            'status' => 'valid',
+            'formula_version' => 'moora-v1',
+            'weights' => json_encode([0.1, 0.1, 0.2, 0.15, 0.2, 0.25]),
+            'divisors' => json_encode([1, 1, 1, 1, 1, 1]),
+            'alternative_count' => $participants,
+            'calculated_by' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        for ($sequence = 1; $sequence <= $participants; $sequence++) {
+            $participantId = DB::table('participants')->insertGetId([
+                'full_name' => 'PESERTA '.$sequence,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $eventParticipantId = DB::table('event_participants')->insertGetId([
+                'lakmud_event_id' => $event->id,
+                'sequence_number' => $sequence,
+                'participant_id' => $participantId,
+                'status' => 'registered',
+                'registered_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $criteria = [0, 100 - $sequence, 95 - $sequence, 90 - $sequence, 85 - $sequence, 80 - $sequence];
+            $yi = 1.0 - ($sequence * 0.05);
+            $rank = $sequence;
+
+            if ($swapMiddle && $sequence === 3) {
+                $yi = 1.0 - (4 * 0.05);
+                $rank = 4;
+            } elseif ($swapMiddle && $sequence === 4) {
+                $yi = 1.0 - (3 * 0.05);
+                $rank = 3;
+            }
+            $normalized = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6];
+            $weighted = [0.01, 0.02, 0.03, 0.04, 0.05, 0.06];
+
+            DB::table('moora_results')->insert([
+                'moora_run_id' => $runId,
+                'event_participant_id' => $eventParticipantId,
+                'criteria' => json_encode($criteria),
+                'normalized' => json_encode($normalized),
+                'weighted' => json_encode($weighted),
+                'material_scores' => json_encode([]),
+                'yi' => $yi,
+                'benefit_total' => $yi,
+                'cost_total' => 0,
+                'rank' => $rank,
+                'certificate_score' => 90,
+                'certificate_predicate' => 'A',
+                'certificate_status' => 'LULUS',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            if ($withSnapshot) {
+                DB::table('moora_excel_snapshots')->insert([
+                    'lakmud_event_id' => $event->id,
+                    'event_participant_id' => $eventParticipantId,
+                    'criteria' => json_encode($criteria),
+                    'normalized' => json_encode($normalized),
+                    'weighted' => json_encode($weighted),
+                    'yi' => $yi,
+                    'rank' => $rank,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        return $event;
     }
 }
