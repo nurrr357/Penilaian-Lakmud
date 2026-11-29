@@ -47,7 +47,17 @@ final class WilayahWorkbookFactory
     ];
 
     /**
-     * @param  array{names?: list<string>, nos?: list<int>}  $options
+     * @param  array{
+     *     names?: list<string>,
+     *     nos?: list<int>,
+     *     pre_calculate?: bool,
+     *     duplicate_no?: bool,
+     *     missing_material?: array{no: int, material: int},
+     *     attendance?: array{no: int, material: int, value: int|float},
+     *     score?: array{no: int, material: int, criterion: 'pretest'|'activity'|'ethics'|'understanding'|'posttest', value: int|float},
+     *     matrix_name?: array{no: int, name: string},
+     *     ranks?: list<int>
+     * }  $options
      */
     public static function make(string $path, int $participants, array $options = []): string
     {
@@ -58,6 +68,10 @@ final class WilayahWorkbookFactory
             throw new InvalidArgumentException('Jumlah nama dan nomor peserta harus sama dengan jumlah peserta.');
         }
 
+        if (isset($options['ranks']) && count($options['ranks']) !== $participants) {
+            throw new InvalidArgumentException('Jumlah rank harus sama dengan jumlah peserta.');
+        }
+
         $rows = [];
         for ($index = 1; $index <= $participants; $index++) {
             $rows[] = self::participantRows($index, $nos[$index - 1], $names[$index - 1]);
@@ -66,15 +80,17 @@ final class WilayahWorkbookFactory
         $spreadsheet = new Spreadsheet;
         $spreadsheet->getActiveSheet()->setTitle('REKAP 5 ASPEK');
         self::writeRekap($spreadsheet->getActiveSheet(), $rows);
-        self::writeNilai($spreadsheet->createSheet()->setTitle('NILAI 15 MATERI'), $rows);
-        self::writePeserta($spreadsheet->createSheet()->setTitle('DATABASE PESERTA'), $rows);
-        self::writeMoora($spreadsheet->createSheet()->setTitle('PERHITUNGAN MOORA'), $rows);
+        self::writeNilai($spreadsheet->createSheet()->setTitle('NILAI 15 MATERI'), $rows, $options);
+        self::writePeserta($spreadsheet->createSheet()->setTitle('DATABASE PESERTA'), $rows, $options);
+        self::writeMoora($spreadsheet->createSheet()->setTitle('PERHITUNGAN MOORA'), $rows, $options);
 
         if (! is_dir(dirname($path))) {
             mkdir(dirname($path), 0777, true);
         }
 
-        (new Xlsx($spreadsheet))->save($path);
+        $writer = new Xlsx($spreadsheet);
+        $writer->setPreCalculateFormulas($options['pre_calculate'] ?? true);
+        $writer->save($path);
         $spreadsheet->disconnectWorksheets();
 
         return $path;
@@ -139,8 +155,9 @@ final class WilayahWorkbookFactory
 
     /**
      * @param  list<array{no: int, name: string, materials: array<int, array{attendance: int, pretest: int, activity: int, ethics: int, understanding: int, posttest: int}>}>  $rows
+     * @param  array<string, mixed>  $options
      */
-    private static function writeNilai(Worksheet $sheet, array $rows): void
+    private static function writeNilai(Worksheet $sheet, array $rows, array $options = []): void
     {
         self::writeRow($sheet, 1, [
             'No Peserta',
@@ -158,6 +175,23 @@ final class WilayahWorkbookFactory
         $line = 2;
         foreach ($rows as $row) {
             foreach ($row['materials'] as $material => $values) {
+                if (($options['missing_material']['no'] ?? null) === $row['no']
+                    && ($options['missing_material']['material'] ?? null) === $material) {
+                    $line++;
+
+                    continue;
+                }
+
+                if (($options['attendance']['no'] ?? null) === $row['no']
+                    && ($options['attendance']['material'] ?? null) === $material) {
+                    $values['attendance'] = $options['attendance']['value'];
+                }
+
+                if (($options['score']['no'] ?? null) === $row['no']
+                    && ($options['score']['material'] ?? null) === $material) {
+                    $values[$options['score']['criterion']] = $options['score']['value'];
+                }
+
                 self::writeRow($sheet, $line, [
                     $row['no'],
                     $row['name'],
@@ -177,20 +211,23 @@ final class WilayahWorkbookFactory
 
     /**
      * @param  list<array{no: int, name: string, materials: array<int, array{attendance: int, pretest: int, activity: int, ethics: int, understanding: int, posttest: int}>}>  $rows
+     * @param  array<string, mixed>  $options
      */
-    private static function writePeserta(Worksheet $sheet, array $rows): void
+    private static function writePeserta(Worksheet $sheet, array $rows, array $options = []): void
     {
         self::writeRow($sheet, 1, ['No', 'Program', 'No. Sertifikat', 'Nama', 'TTL']);
 
         foreach ($rows as $offset => $row) {
-            self::writeRow($sheet, $offset + 2, [$row['no'], 'LAKMUD', '-', $row['name'], 'MALANG, 01 01 2005']);
+            $no = ($options['duplicate_no'] ?? false) ? $rows[0]['no'] : $row['no'];
+            self::writeRow($sheet, $offset + 2, [$no, 'LAKMUD', '-', $row['name'], 'MALANG, 01 01 2005']);
         }
     }
 
     /**
      * @param  list<array{no: int, name: string, materials: array<int, array{attendance: int, pretest: int, activity: int, ethics: int, understanding: int, posttest: int}>}>  $rows
+     * @param  array<string, mixed>  $options
      */
-    private static function writeMoora(Worksheet $sheet, array $rows): void
+    private static function writeMoora(Worksheet $sheet, array $rows, array $options = []): void
     {
         $count = count($rows);
         $totals = array_map(fn (array $row) => self::totals($row['materials']), $rows);
@@ -213,8 +250,11 @@ final class WilayahWorkbookFactory
         foreach ($rows as $offset => $row) {
             $line = $matrixFirst + $offset;
             $rekap = $offset + 2;
+            $name = ($options['matrix_name']['no'] ?? null) === $row['no']
+                ? $options['matrix_name']['name']
+                : $row['name'];
             $sheet->setCellValue('A'.$line, "='REKAP 5 ASPEK'!A".$rekap);
-            $sheet->setCellValue('B'.$line, $row['name']);
+            $sheet->setCellValue('B'.$line, $name);
             $sheet->setCellValue('C'.$line, "='REKAP 5 ASPEK'!M".$rekap);
             foreach (['D' => 'C', 'E' => 'D', 'F' => 'E', 'G' => 'F', 'H' => 'G'] as $target => $source) {
                 $sheet->setCellValue($target.$line, "='REKAP 5 ASPEK'!".$source.$rekap);
@@ -276,7 +316,7 @@ final class WilayahWorkbookFactory
         self::writeRow($sheet, $optimizationSection + 1, ['No', 'Alternatif / Nama', 'Skor MOORA Yi', 'Rank', 'Keterangan']);
         $optimizationFirst = $optimizationSection + 2;
         $scores = array_map(fn (array $totals) => self::yi($totals, $divisors), $totals);
-        $ranks = self::ranks($scores);
+        $ranks = $options['ranks'] ?? self::ranks($scores);
         foreach ($rows as $offset => $row) {
             $line = $optimizationFirst + $offset;
             $source = $weightedFirst + $offset;
