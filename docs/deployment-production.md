@@ -114,6 +114,29 @@ php artisan db:seed --class=LakmudDataSeeder --force
 
 `LakmudDataSeeder` berhenti dengan pesan yang jelas kalau berkas CSV tidak ada, jumlah peserta bukan 702, atau ada nilai di luar rentang yang ditentukan (pesannya menyebut baris dan kolom yang bermasalah). Seeder ini mengisi kegiatan, 15 materi, 702 peserta beserta pendaftarannya, absensi, nilai pretest dan posttest, serta tiga aspek; snapshot MOORA sengaja dikosongkan karena dihitung lewat tombol Hitung MOORA di menu Perhitungan. Semua penulisan memakai upsert sehingga aman dijalankan ulang, tetapi kegiatan yang sudah dikunci harus dibuka dulu lewat menu Hasil. Setelah selesai, bandingkan tabel ringkasan yang dicetak seeder dengan jumlah pada berkas Excel sumber.
 
+### 4.2 Workbook MOORA per kecamatan
+
+32 workbook `DATABASE_LAKMUD_*.xlsx` adalah sumber 32 kegiatan kecamatan dan 702 snapshot Excel. Jangan commit folder ini: nama peserta adalah data pribadi dan repository ini publik. Simpan workbook di luar release, misalnya:
+
+```text
+/var/www/lakmud.mochhuda.id/shared/DATABASE_LAKMUD_PER_KECAMATAN_MOORA
+```
+
+Unggah folder tersebut ke shared path, pastikan user aplikasi dapat membacanya, lalu jalankan dry-run dan impor dari release aktif:
+
+```bash
+cd /var/www/lakmud.mochhuda.id/current
+sudo -u p-lakmud-mochhuda-id php artisan lakmud:import-wilayah \
+  --path=/var/www/lakmud.mochhuda.id/shared/DATABASE_LAKMUD_PER_KECAMATAN_MOORA \
+  --dry-run
+sudo -u p-lakmud-mochhuda-id php artisan lakmud:import-wilayah \
+  --path=/var/www/lakmud.mochhuda.id/shared/DATABASE_LAKMUD_PER_KECAMATAN_MOORA
+```
+
+Impor berjalan per workbook dalam transaksi. Setiap workbook divalidasi terhadap hasil hitung web: bobot, pembagi, kriteria, peringkat, dan kelengkapan snapshot harus sama. Perintah berhenti dengan exit code gagal bila ada selisih. Impor bersifat idempotent berdasarkan `source_file`; kegiatan yang sudah difinalisasi atau dikunci harus dibuka dulu. Ambil backup database sebelum impor pertama.
+
+Kondisi production 30 November 2026 setelah impor: 33 kegiatan (1 `Lakmud` + 32 kecamatan), 702 snapshot Excel, dan 702 hasil MOORA baru. Halaman `/kegiatan`, `/perhitungan`, `/hasil`, dan `/evaluasi-spearman` merespons 200.
+
 > Sebelum menjalankan migrasi pada database yang sudah berisi data, buat dan verifikasi backup database di luar direktori proyek.
 
 ## 5. Permission direktori
