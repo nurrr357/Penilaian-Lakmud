@@ -75,7 +75,7 @@
 <td>{{ $rank($row['rank_moora']) }}</td>
 <td>{{ $delta($row['d']) }}</td>
 <td>{{ $delta($row['d2']) }}</td>
-<td><button type="button" class="lak-btn lak-btn--outlined lak-btn--sm" data-modal-open="spearman-detail-{{ $row['event_participant_id'] }}" aria-label="Lihat detail {{ $row['name'] }}"><md-icon aria-hidden="true">visibility</md-icon>Detail</button><template id="spearman-detail-{{ $row['event_participant_id'] }}">@include('partials.spearman-detail-template', ['row' => $row])</template></td>
+<td><button type="button" class="lak-btn lak-btn--outlined lak-btn--sm" data-modal-open="spearman-detail-{{ $row['event_participant_id'] }}" aria-label="Lihat detail {{ $row['name'] }}"><md-icon aria-hidden="true">visibility</md-icon>Detail</button><template id="spearman-detail-{{ $row['event_participant_id'] }}">@include('partials.spearman-detail-template', ['row' => $row, 'eventName' => $event->name])</template></td>
 </tr>
 @endforeach
 </tbody>
