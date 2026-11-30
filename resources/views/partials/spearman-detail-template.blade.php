@@ -39,17 +39,18 @@
 @else
 <div class="table-wrap" role="region" aria-label="Rata-rata 5 aspek Excel {{ $row['name'] }}" tabindex="0">
 <table class="lak-table">
-<thead><tr><th scope="col">Aspek</th><th scope="col" class="t-right">Total Excel</th><th scope="col" class="t-right">Rata-rata per Materi</th></tr></thead>
-<tbody>
+<thead><tr>
 @foreach($benefitLabels as $index => $label)
-<tr>
-<th scope="row">C{{ $index + 2 }} · {{ $label }}</th>
-<td class="t-right">{{ $number($excelAspects[$index] ?? null) }}</td>
-<td class="t-right">{{ $number(($excelAspects[$index] ?? null) === null ? null : $excelAspects[$index] / 15) }}</td>
-</tr>
+<th scope="col" class="t-right">C{{ $index + 2 }} {{ $label }}</th>
 @endforeach
+<th scope="col" class="t-right">Total 5 Aspek</th>
+<th scope="col" class="t-right">Rata-rata per Materi</th>
+</tr></thead>
+<tbody>
 <tr>
-<th scope="row">Jumlah 5 Aspek</th>
+@foreach($excelAspects as $value)
+<td class="t-right">{{ $number($value) }}</td>
+@endforeach
 <td class="t-right">{{ $number($excelTotal) }}</td>
 <td class="t-right">{{ $number($excelTotal === null ? null : $excelTotal / 15, 4) }}</td>
 </tr>

@@ -87,6 +87,8 @@ class SpearmanPageTest extends TestCase
             ->assertSee('Rata-rata 5 Aspek')
             ->assertSee('Nilai MOORA dari Menu Ranking')
             ->assertSee('Rata-rata 5 Aspek Excel')
+            ->assertSee('C2 Pretest')
+            ->assertSee('Rata-rata per Materi')
             ->assertSee('Nilai 15 Materi dari Excel')
             ->assertSee('Materi 1')
             ->assertDontSee('Total Aspek: Excel dan Web')
