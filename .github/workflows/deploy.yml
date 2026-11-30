@@ -147,16 +147,24 @@ jobs:
             "deploy $GITHUB_SHA $HASH $SIG" \
             < "$RUNNER_TEMP/lakmud-release.tar.gz"
 
-      - name: Verify public endpoint
+      - name: Verify origin endpoint
         env:
           LAKMUD_HEALTH_URL: ${{ secrets.LAKMUD_HEALTH_URL }}
+          LAKMUD_ORIGIN_IP: ${{ vars.LAKMUD_ORIGIN_IP }}
         run: |
+          if [ -z "$LAKMUD_ORIGIN_IP" ]; then
+            echo "Variable LAKMUD_ORIGIN_IP belum diisi." >&2
+            exit 1
+          fi
+          HEALTH_HOST="lakmud.mochhuda.id"
           for i in $(seq 1 10); do
-            if curl -fsS --max-time 10 "$LAKMUD_HEALTH_URL" >/dev/null; then
-              echo "OK: $LAKMUD_HEALTH_URL"
+            if curl -fsS --max-time 10 \
+              --resolve "${HEALTH_HOST}:443:${LAKMUD_ORIGIN_IP}" \
+              "$LAKMUD_HEALTH_URL" >/dev/null; then
+              echo "OK: ${LAKMUD_HEALTH_URL} via origin ${LAKMUD_ORIGIN_IP}"
               exit 0
             fi
             sleep 3
           done
-          echo "Health check gagal: $LAKMUD_HEALTH_URL" >&2
+          echo "Health check origin gagal: ${LAKMUD_HEALTH_URL}" >&2
           exit 1
