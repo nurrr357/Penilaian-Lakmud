@@ -443,6 +443,7 @@ a.pagination__item:hover { background: var(--lakmud-surface-container-high); }
   color: var(--lakmud-on-surface);
   box-shadow: 0 24px 64px rgb(0 0 0 / 24%);
 }
+.lak-modal--wide { width: min(1040px, calc(100vw - 32px)); max-height: min(90vh, 900px); }
 .lak-modal[open], .crud-modal[open] { display: flex; flex-direction: column; animation: modal-in .18s ease; }
 .lak-modal::backdrop, .crud-modal::backdrop { background: rgb(15 23 20 / 48%); }
 @keyframes modal-in { from { opacity: 0; transform: translateY(8px); } }

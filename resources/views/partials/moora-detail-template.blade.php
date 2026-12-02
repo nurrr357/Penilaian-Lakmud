@@ -8,12 +8,13 @@
     $divisors = json_decode($run->divisors, true);
     $weights = json_decode($run->weights, true);
     $namaKriteria = ['Ketidakhadiran', 'Pretest', 'Keaktifan', 'Etika', 'Pemahaman', 'Posttest'];
+    $materialRows = isset($active) && $active->isNotEmpty() && isset($inputs) ? $active : collect();
 @endphp
 <p class="lak-modal__meta">{{ $result->participant_name }} · Ranking {{ $result->rank }} · Y_i = {{ number_format((float)$result->yi,4,',','.') }}</p>
 
 <h3 class="lak-modal__subtitle">Proses Perhitungan MOORA</h3>
 
-<h4 class="lak-modal__subtitle">8. Membentuk Matriks Keputusan</h4>
+<h4 class="lak-modal__subtitle">A. Membentuk Matriks Keputusan</h4>
 <p>Matriks keputusan dibentuk dari hasil rekap 15 materi menjadi enam kriteria. C1 adalah total ketidakhadiran bertipe cost, sedangkan C2 sampai C6 bertipe benefit.</p>
 <div class="table-wrap" role="region" aria-label="Matriks keputusan MOORA {{ $result->participant_name }}" tabindex="0">
 <table class="lak-table">
@@ -26,7 +27,36 @@
 </table>
 </div>
 
-<h4 class="lak-modal__subtitle">9. Normalisasi, Pembobotan, dan Optimasi</h4>
+<h4 class="lak-modal__subtitle">B. Nilai 15 Materi</h4>
+@if($materialRows->isEmpty())
+<div class="lak-alert lak-alert--info" role="status">Data 15 materi belum tersedia untuk peserta ini.</div>
+@else
+<div class="table-wrap" role="region" aria-label="Nilai 15 materi {{ $result->participant_name }}" tabindex="0">
+<table class="lak-table">
+<thead><tr><th scope="col">No</th><th scope="col">Materi</th><th scope="col">Hadir</th><th scope="col" class="t-right">C2</th><th scope="col" class="t-right">C3</th><th scope="col" class="t-right">C4</th><th scope="col" class="t-right">C5</th><th scope="col" class="t-right">C6</th><th scope="col" class="t-right">Total</th></tr></thead>
+<tbody>
+@foreach($materialRows as $material)
+@php
+    $input = $inputs->get($result->event_participant_id.':'.$material->id);
+    $values = [$input?->pretest, $input?->activity, $input?->ethics, $input?->understanding, $input?->posttest];
+    $total = array_sum(array_map(fn ($value): float => (float) ($value ?? 0), $values));
+@endphp
+<tr>
+<td>{{ $material->sequence }}</td>
+<th scope="row">{{ $material->name }}</th>
+<td>{{ $input?->attendance === 'present' ? 'Hadir' : ($input?->attendance === 'absent' ? 'Tidak hadir' : '-') }}</td>
+@foreach($values as $value)
+<td class="t-right">{{ $value === null ? '-' : number_format((float) $value, 2, ',', '.') }}</td>
+@endforeach
+<td class="t-right">{{ number_format($total, 2, ',', '.') }}</td>
+</tr>
+@endforeach
+</tbody>
+</table>
+</div>
+@endif
+
+<h4 class="lak-modal__subtitle">C. Normalisasi, Pembobotan, dan Optimasi</h4>
 @foreach($rumusHasil as [$formula,$fallback])
 <div class="formula" role="img" aria-label="{{ $fallback }}"><span data-katex="{{ $formula }}" data-katex-display="true">{{ $fallback }}</span></div>
 @endforeach
@@ -45,8 +75,8 @@
 </table>
 </div>
 
-<h4 class="lak-modal__subtitle">10. Perangkingan Peserta</h4>
+<h4 class="lak-modal__subtitle">D. Perangkingan Peserta</h4>
 <p>Nilai optimasi peserta ini adalah <span data-katex="Y_i">Y_i</span> = <strong>{{ number_format((float)$result->yi,4,',','.') }}</strong>, sehingga berada pada peringkat <strong>{{ $result->rank }}</strong> dari <strong>{{ $run->alternative_count }}</strong> peserta. Peserta diurutkan berdasarkan nilai Yi dari terbesar ke terkecil.</p>
 
-<h4 class="lak-modal__subtitle">11. Penelusuran dan Verifikasi</h4>
-<p>Tabel matriks keputusan, substitusi nilai, normalisasi, pembobotan, dan nilai optimasi ditampilkan per tahap. Dengan demikian, setiap angka pada hasil akhir dapat ditelusuri kembali ke nilai kriteria dan bobot yang digunakan.</p>
+<h4 class="lak-modal__subtitle">E. Penelusuran dan Verifikasi</h4>
+<p>Tabel matriks keputusan, nilai 15 materi, substitusi nilai, normalisasi, pembobotan, dan nilai optimasi ditampilkan per tahap. Dengan demikian, setiap angka pada hasil akhir dapat ditelusuri kembali ke nilai kriteria dan bobot yang digunakan.</p>
