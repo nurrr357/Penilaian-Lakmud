@@ -71,7 +71,7 @@
 <th scope="row">{{ $row['name'] }}</th>
 <td>{{ $decimal((float) $row['template_value'], 4) }}</td>
 <td>{{ $rank($row['rank_template']) }}</td>
-<td>{{ $decimal((float) $row['yi'], 8) }}</td>
+<td>{{ $decimal((float) $row['yi'], 4) }}</td>
 <td>{{ $rank($row['rank_moora']) }}</td>
 <td>{{ $delta($row['d']) }}</td>
 <td>{{ $delta($row['d2']) }}</td>

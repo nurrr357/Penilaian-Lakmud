@@ -110,7 +110,7 @@ class MooraExcelExporter
         }
 
         $last = max(11, $row - 1);
-        $sheet->getStyle('C11:C'.$last)->getNumberFormat()->setFormatCode('0.0000000000');
+        $sheet->getStyle('C11:C'.$last)->getNumberFormat()->setFormatCode('0.0000');
         $sheet->getStyle('D11:D'.$last)->getNumberFormat()->setFormatCode('0.00');
         $sheet->getStyle('A11:F'.$last)->getAlignment()->setVertical(Alignment::VERTICAL_TOP);
         $sheet->freezePane('A11');
@@ -182,8 +182,8 @@ class MooraExcelExporter
         $last = max(7, $row - 1);
         $sheet->getStyle('C7:H'.$last)->getNumberFormat()->setFormatCode('0.00');
         $sheet->getStyle('I7:T'.$last)->getNumberFormat()->setFormatCode('0.00000000');
-        $sheet->getStyle('U7:V'.$last)->getNumberFormat()->setFormatCode('0.00000000');
-        $sheet->getStyle('W7:W'.$last)->getNumberFormat()->setFormatCode('0.0000000000');
+        $sheet->getStyle('U7:V'.$last)->getNumberFormat()->setFormatCode('0.0000');
+        $sheet->getStyle('W7:W'.$last)->getNumberFormat()->setFormatCode('0.0000');
         $sheet->getStyle('X7:X'.$last)->getNumberFormat()->setFormatCode('0.00');
         $sheet->getStyle('A7:Z'.$last)->getAlignment()->setVertical(Alignment::VERTICAL_TOP);
         $sheet->freezePane('C7');

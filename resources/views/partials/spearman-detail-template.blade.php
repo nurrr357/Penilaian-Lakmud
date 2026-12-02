@@ -7,7 +7,7 @@
     $excelTotal = $excelAspects === [] ? null : array_sum($excelAspects);
     $number = fn ($value, int $places = 2): string => $value === null ? '-' : number_format((float) $value, $places, ',', '.');
 @endphp
-<p class="lak-modal__meta"><strong>{{ $row['name'] }}</strong> · {{ $eventName }} · Rank 5 Aspek {{ $number($row['rank_template'], 1) }} · Rank MOORA {{ $number($row['rank_moora'], 1) }} · Yi {{ number_format((float) $row['yi'], 10, ',', '.') }}</p>
+<p class="lak-modal__meta"><strong>{{ $row['name'] }}</strong> · {{ $eventName }} · Rank 5 Aspek {{ $number($row['rank_template'], 1) }} · Rank MOORA {{ $number($row['rank_moora'], 1) }} · Yi {{ number_format((float) $row['yi'], 4, ',', '.') }}</p>
 
 <h3 class="lak-modal__subtitle">Rumus Spearman</h3>
 <div class="formula" role="img" aria-label="Rumus korelasi Spearman rank"><span data-katex="\rho_s=1-\frac{6\sum d_i^2}{n(n^2-1)}" data-katex-display="true">rho_s = 1 - 6 sum d_i^2 / (n(n^2 - 1))</span></div>
@@ -20,7 +20,7 @@
 <tbody>
 <tr>
 <td>{{ $number($row['stored_rank'], 0) }}</td>
-<td class="t-right">{{ number_format((float) $row['yi'], 10, ',', '.') }}</td>
+<td class="t-right">{{ number_format((float) $row['yi'], 4, ',', '.') }}</td>
 @foreach($criteria as $value)
 <td class="t-right">{{ $number($value) }}</td>
 @endforeach
