@@ -92,7 +92,7 @@ class MooraExcelExporter
         $this->detail($sheet, 7, 'Dihitung', $this->dateTime($run->created_at), 'F');
         $this->detail($sheet, 8, 'Bobot w_j (C1-C6)', $this->weights($weights), 'F');
 
-        $headers = ['Ranking', 'Peserta', 'Y_i', 'Nilai Sertifikat', 'Predikat', 'Status'];
+        $headers = ['Ranking', 'Peserta', 'Yi (Nilai Optimasi)', 'Nilai Sertifikat', 'Predikat', 'Status'];
         foreach ($headers as $index => $header) {
             $sheet->setCellValue(Coordinate::stringFromColumnIndex($index + 1).'10', $header);
         }
@@ -132,19 +132,29 @@ class MooraExcelExporter
 
         $this->detail($sheet, 2, 'Kegiatan', $event->name, 'Z');
         $this->detail($sheet, 3, 'Run', '#'.$run->id.' · '.$run->formula_version.' · '.$run->status, 'Z');
-        $this->detail($sheet, 4, 'Pembagi D_j (C1-C6)', $this->divisors($divisors), 'Z');
+        $this->detail($sheet, 4, 'Pembagi Normalisasi (C1-C6)', $this->divisors($divisors), 'Z');
+        $this->detail(
+            $sheet,
+            5,
+            'Keterangan Rumus',
+            'Nilai Awal = nilai kriteria sebelum normalisasi. Normalisasi = Nilai Awal / Pembagi. '
+            .'Terbobot = Normalisasi x Bobot. Yi = jumlah nilai terbobot C2-C6 dikurangi nilai terbobot C1.',
+            'Z',
+        );
+        $sheet->getRowDimension(5)->setRowHeight(30);
+        $sheet->getStyle('B5')->getAlignment()->setWrapText(true);
 
         $headers = ['Ranking', 'Peserta'];
         foreach (range(1, 6) as $index) {
-            $headers[] = 'x_ij (C'.$index.')';
+            $headers[] = 'Nilai Awal C'.$index;
         }
         foreach (range(1, 6) as $index) {
-            $headers[] = 'x*_ij (C'.$index.')';
+            $headers[] = 'Normalisasi C'.$index;
         }
         foreach (range(1, 6) as $index) {
-            $headers[] = 'v_ij (C'.$index.')';
+            $headers[] = 'Terbobot C'.$index;
         }
-        $headers = array_merge($headers, ['Y_i^+', 'Y_i^-', 'Y_i', 'Nilai Sertifikat', 'Predikat', 'Status']);
+        $headers = array_merge($headers, ['Yi+ (Total Benefit)', 'Yi- (Total Cost)', 'Yi (Nilai Optimasi)', 'Nilai Sertifikat', 'Predikat', 'Status']);
 
         foreach ($headers as $index => $header) {
             $sheet->setCellValue(Coordinate::stringFromColumnIndex($index + 1).'6', $header);
