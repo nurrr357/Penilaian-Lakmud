@@ -121,7 +121,6 @@ class PanelTest extends TestCase
             ->assertSee('Rekap Enam Kriteria')
             ->assertSee('B. Normalisasi, Pembobotan, dan Optimasi')
             ->assertSee('C. Perangkingan Peserta')
-            ->assertSee('D. Penelusuran dan Verifikasi')
             ->assertSee('Materi 1')
             ->assertSee('Substitusi Nilai')
             ->assertSee('data-katex="x_{ij}"', false)

@@ -80,5 +80,3 @@
 <h4 class="lak-modal__subtitle">C. Perangkingan Peserta</h4>
 <p>Nilai optimasi peserta ini adalah <span data-katex="Y_i">Y_i</span> = <strong>{{ number_format((float)$result->yi,4,',','.') }}</strong>, sehingga berada pada peringkat <strong>{{ $result->rank }}</strong> dari <strong>{{ $run->alternative_count }}</strong> peserta. Peserta diurutkan berdasarkan nilai Yi dari terbesar ke terkecil.</p>
 
-<h4 class="lak-modal__subtitle">D. Penelusuran dan Verifikasi</h4>
-<p>Tabel nilai 15 materi, rekap enam kriteria, substitusi nilai, normalisasi, pembobotan, dan nilai optimasi ditampilkan per tahap. Dengan demikian, setiap angka pada hasil akhir dapat ditelusuri kembali ke nilai kriteria dan bobot yang digunakan.</p>
