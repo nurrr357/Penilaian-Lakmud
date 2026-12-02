@@ -16,18 +16,8 @@
 
 <h4 class="lak-modal__subtitle">A. Membentuk Matriks Keputusan</h4>
 <p>Matriks keputusan dibentuk dari hasil rekap 15 materi menjadi enam kriteria. C1 adalah total ketidakhadiran bertipe cost, sedangkan C2 sampai C6 bertipe benefit.</p>
-<div class="table-wrap" role="region" aria-label="Matriks keputusan MOORA {{ $result->participant_name }}" tabindex="0">
-<table class="lak-table">
-<thead><tr><th scope="col">Kriteria</th><th scope="col">Jenis</th><th scope="col" class="t-right">x<sub>ij</sub></th></tr></thead>
-<tbody>
-@foreach($criteria as $i => $nilai)
-<tr><th scope="row">C{{ $i+1 }} · {{ $namaKriteria[$i] }}</th><td>{{ $i === 0 ? 'Cost' : 'Benefit' }}</td><td class="t-right">{{ number_format((float)$nilai,2,',','.') }}</td></tr>
-@endforeach
-</tbody>
-</table>
-</div>
 
-<h4 class="lak-modal__subtitle">B. Nilai 15 Materi</h4>
+<h5 class="lak-modal__subtitle">Nilai 15 Materi</h5>
 @if($materialRows->isEmpty())
 <div class="lak-alert lak-alert--info" role="status">Data 15 materi belum tersedia untuk peserta ini.</div>
 @else
@@ -56,14 +46,26 @@
 </div>
 @endif
 
-<h4 class="lak-modal__subtitle">C. Normalisasi, Pembobotan, dan Optimasi</h4>
+<h5 class="lak-modal__subtitle">Rekap Enam Kriteria</h5>
+<div class="table-wrap" role="region" aria-label="Matriks keputusan MOORA {{ $result->participant_name }}" tabindex="0">
+<table class="lak-table">
+<thead><tr><th scope="col">Kriteria</th><th scope="col">Jenis</th><th scope="col" class="t-right">x<sub>ij</sub></th></tr></thead>
+<tbody>
+@foreach($criteria as $i => $nilai)
+<tr><th scope="row">C{{ $i+1 }} · {{ $namaKriteria[$i] }}</th><td>{{ $i === 0 ? 'Cost' : 'Benefit' }}</td><td class="t-right">{{ number_format((float)$nilai,2,',','.') }}</td></tr>
+@endforeach
+</tbody>
+</table>
+</div>
+
+<h4 class="lak-modal__subtitle">B. Normalisasi, Pembobotan, dan Optimasi</h4>
 @foreach($rumusHasil as [$formula,$fallback])
 <div class="formula" role="img" aria-label="{{ $fallback }}"><span data-katex="{{ $formula }}" data-katex-display="true">{{ $fallback }}</span></div>
 @endforeach
 <p><span data-katex="Y_i^{+}">Y_i^+</span> = <strong>{{ number_format((float)$result->benefit_total,4,',','.') }}</strong> · <span data-katex="Y_i^{-}">Y_i^-</span> = <strong>{{ number_format((float)$result->cost_total,4,',','.') }}</strong> · <span data-katex="Y_i">Y_i</span> = <strong>{{ number_format((float)$result->yi,4,',','.') }}</strong>. Nilai Y_i dihitung tanpa pembulatan sebelum perbandingan.</p>
 <p class="hint"><strong>Keterangan:</strong> <span data-katex="x_{ij}">x_ij</span> = nilai awal kriteria ke-j pada alternatif ke-i; <span data-katex="D_j">D_j</span> = akar jumlah kuadrat seluruh nilai kriteria ke-j; <span data-katex="x_{ij}^{*}">x*_ij</span> = nilai normalisasi; <span data-katex="w_j">w_j</span> = bobot kriteria ke-j; <span data-katex="v_{ij}">v_ij</span> = nilai terbobot; <span data-katex="Y_i^{+}">Y_i^+</span> = total nilai benefit; <span data-katex="Y_i^{-}">Y_i^-</span> = total nilai cost; <span data-katex="Y_i">Y_i</span> = nilai optimasi akhir. C1 adalah cost dan C2 sampai C6 adalah benefit.</p>
 
-<h4 class="lak-modal__subtitle">Substitusi Nilai x<sub>ij</sub>, D<sub>j</sub>, x*<sub>ij</sub>, dan v<sub>ij</sub> per Kriteria</h4>
+<h5 class="lak-modal__subtitle">Substitusi Nilai x<sub>ij</sub>, D<sub>j</sub>, x*<sub>ij</sub>, dan v<sub>ij</sub> per Kriteria</h5>
 <div class="table-wrap" role="region" aria-label="Substitusi nilai x_ij, D_j, x*_ij, dan v_ij per kriteria untuk {{ $result->participant_name }}" tabindex="0">
 <table class="lak-table">
 <thead><tr><th scope="col">Kriteria (j)</th><th scope="col">Jenis Atribut</th><th scope="col" class="t-right"><span data-katex="x_{ij}">x_ij</span></th><th scope="col" class="t-right"><span data-katex="D_j">D_j</span></th><th scope="col" class="t-right"><span data-katex="x_{ij}^{*}">x*_ij</span></th><th scope="col" class="t-right"><span data-katex="w_j">w_j</span></th><th scope="col" class="t-right"><span data-katex="v_{ij}">v_ij</span></th></tr></thead>
@@ -75,8 +77,8 @@
 </table>
 </div>
 
-<h4 class="lak-modal__subtitle">D. Perangkingan Peserta</h4>
+<h4 class="lak-modal__subtitle">C. Perangkingan Peserta</h4>
 <p>Nilai optimasi peserta ini adalah <span data-katex="Y_i">Y_i</span> = <strong>{{ number_format((float)$result->yi,4,',','.') }}</strong>, sehingga berada pada peringkat <strong>{{ $result->rank }}</strong> dari <strong>{{ $run->alternative_count }}</strong> peserta. Peserta diurutkan berdasarkan nilai Yi dari terbesar ke terkecil.</p>
 
-<h4 class="lak-modal__subtitle">E. Penelusuran dan Verifikasi</h4>
-<p>Tabel matriks keputusan, nilai 15 materi, substitusi nilai, normalisasi, pembobotan, dan nilai optimasi ditampilkan per tahap. Dengan demikian, setiap angka pada hasil akhir dapat ditelusuri kembali ke nilai kriteria dan bobot yang digunakan.</p>
+<h4 class="lak-modal__subtitle">D. Penelusuran dan Verifikasi</h4>
+<p>Tabel nilai 15 materi, rekap enam kriteria, substitusi nilai, normalisasi, pembobotan, dan nilai optimasi ditampilkan per tahap. Dengan demikian, setiap angka pada hasil akhir dapat ditelusuri kembali ke nilai kriteria dan bobot yang digunakan.</p>
