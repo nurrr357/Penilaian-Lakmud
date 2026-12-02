@@ -78,4 +78,28 @@ class MooraCalculator
 
         return ['divisors' => $divisors, 'rows' => $rows];
     }
+
+    /**
+     * A* = argmax Yi. Kunci pertama dipertahankan saat nilai tertinggi kembar.
+     *
+     * @param  array<int|string, float|int>  $values
+     */
+    public function argmax(array $values): int|string|null
+    {
+        $bestKey = null;
+        $bestValue = null;
+
+        foreach ($values as $key => $value) {
+            if (! is_numeric($value) || ! is_finite((float) $value)) {
+                throw new InvalidArgumentException('Nilai argmax harus berupa angka valid.');
+            }
+
+            if ($bestValue === null || (float) $value > $bestValue) {
+                $bestKey = $key;
+                $bestValue = (float) $value;
+            }
+        }
+
+        return $bestKey;
+    }
 }

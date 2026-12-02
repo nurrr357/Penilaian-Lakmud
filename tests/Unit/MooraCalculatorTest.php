@@ -22,6 +22,15 @@ class MooraCalculatorTest extends TestCase
         $this->assertSame(0.0, $ties['divisors'][0]);
     }
 
+    public function test_argmax_returns_highest_value_and_first_key_on_ties(): void
+    {
+        $calculator = new MooraCalculator;
+
+        $this->assertSame(2, $calculator->argmax([1 => 0.10, 2 => 0.30, 3 => 0.20]));
+        $this->assertSame(1, $calculator->argmax([1 => 0.30, 2 => 0.30]));
+        $this->assertNull($calculator->argmax([]));
+    }
+
     public function test_zero_benefit_is_rejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);

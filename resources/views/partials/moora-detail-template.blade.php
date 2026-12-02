@@ -79,4 +79,5 @@
 
 <h4 class="lak-modal__subtitle">C. Perangkingan Peserta</h4>
 <p>Nilai optimasi peserta ini adalah <span data-katex="Y_i">Y_i</span> = <strong>{{ number_format((float)$result->yi,4,',','.') }}</strong>, sehingga berada pada peringkat <strong>{{ $result->rank }}</strong> dari <strong>{{ $run->alternative_count }}</strong> peserta. Peserta diurutkan berdasarkan nilai Yi dari terbesar ke terkecil.</p>
+<p>Alternatif terbaik ditentukan dengan <span data-katex="A^{*}=\arg\max_{i}Y_i">A* = argmax Yi</span>, yaitu peserta dengan nilai Yi tertinggi.</p>
 

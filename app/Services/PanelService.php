@@ -90,8 +90,10 @@ class PanelService
         }
         $run = DB::table('moora_runs')->where('lakmud_event_id', $event?->id ?? 0)->latest('id')->first();
         $results = DB::table('moora_results as r')->join('event_participants as ep', 'ep.id', '=', 'r.event_participant_id')->join('participants as p', 'p.id', '=', 'ep.participant_id')->where('moora_run_id', $run?->id ?? 0)->orderBy('rank')->orderBy('event_participant_id')->select('r.*', 'p.full_name as participant_name')->get();
+        $bestId = $results->isEmpty() ? null : (new MooraCalculator)->argmax($results->mapWithKeys(fn ($result): array => [$result->event_participant_id => (float) $result->yi])->all());
+        $best = $bestId === null ? null : $results->firstWhere('event_participant_id', $bestId);
 
-        return compact('events', 'event', 'materials', 'active', 'participants', 'inputs', 'completion', 'complete', 'run', 'results');
+        return compact('events', 'event', 'materials', 'active', 'participants', 'inputs', 'completion', 'complete', 'run', 'results', 'best');
     }
 
     public function calculate(int $id): void

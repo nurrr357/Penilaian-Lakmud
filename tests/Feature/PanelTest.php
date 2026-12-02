@@ -177,6 +177,7 @@ class PanelTest extends TestCase
             ->assertDontSee('Hitung MOORA')->assertDontSee('>Finalisasi<', false);
         $this->actingAs($reader)->get('/hasil?event_id='.$event->id)
             ->assertOk()->assertSee('Peringkat MOORA')->assertSee('Peserta Uji')
+            ->assertSee('Peserta Terbaik (A*)')->assertSee('A* = argmax Yi')
             ->assertDontSee('>Finalisasi<', false)->assertDontSee('Buka kunci');
         $this->actingAs($this->operator());
         $this->post("/hasil/{$event->id}/finalize")->assertSessionHasNoErrors();
