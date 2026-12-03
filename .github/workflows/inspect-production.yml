@@ -1,0 +1,37 @@
+name: Inspect production MOORA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    timeout-minutes: 10
+    steps:
+      - name: Configure SSH
+        env:
+          LAKMUD_SSH_KEY: ${{ secrets.LAKMUD_SSH_KEY }}
+          LAKMUD_SSH_KNOWN_HOSTS: ${{ secrets.LAKMUD_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$LAKMUD_SSH_KEY" > ~/.ssh/lakmud
+          printf '%s\n' "$LAKMUD_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/lakmud ~/.ssh/known_hosts
+
+      - name: Inspect server
+        env:
+          LAKMUD_SSH_HOST: ${{ secrets.LAKMUD_SSH_HOST }}
+          LAKMUD_SSH_USER: ${{ secrets.LAKMUD_SSH_USER }}
+        run: |
+          ssh -i ~/.ssh/lakmud \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o ConnectTimeout=15 \
+            "$LAKMUD_SSH_USER@$LAKMUD_SSH_HOST" \
+            'hostname; whoami; sudo -n true && echo SUDO_OK || echo SUDO_NO; ls -ld /var/www/lakmud.mochhuda.id /var/www/lakmud.mochhuda.id/current /var/www/lakmud.mochhuda.id/shared/DATABASE_LAKMUD_PER_KECAMATAN_MOORA 2>&1; ls -1 /var/www/lakmud.mochhuda.id/shared/DATABASE_LAKMUD_PER_KECAMATAN_MOORA 2>&1 | head -10; sha256sum /var/www/lakmud.mochhuda.id/shared/DATABASE_LAKMUD_PER_KECAMATAN_MOORA/*.xlsx 2>&1 | head -5'
