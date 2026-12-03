@@ -42,10 +42,25 @@ class DatabaseSeeder extends Seeder
             fn (string $p) => $p !== PanelPermissions::ACTIVITY_VIEW,
         )));
 
+        $operatorUsername = trim((string) config('panel.operator.username'));
         $user = User::firstOrCreate(
             ['email' => $this->email()],
-            ['name' => 'Operator Penilaian', 'password' => $this->password()],
+            [
+                'name' => 'Operator Penilaian',
+                'username' => $operatorUsername ?: null,
+                'password' => $this->password(),
+            ],
         );
+        if ($operatorUsername !== '' && $user->username !== $operatorUsername) {
+            $usernameTaken = User::where('username', $operatorUsername)
+                ->whereKeyNot($user->getKey())
+                ->exists();
+            if ($usernameTaken) {
+                $this->command?->warn(sprintf('Username operator %s sudah dipakai akun lain; username akun operator tidak diubah.', $operatorUsername));
+            } else {
+                $user->forceFill(['username' => $operatorUsername])->save();
+            }
+        }
         $user->syncRoles([$role]);
 
         // Ketua memantau: semua izin baca + activity.view + menyetujui finalisasi hasil.

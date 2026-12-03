@@ -42,6 +42,28 @@ class GranularPermissionTest extends TestCase
             ->assertSee('Dashboard', false);
     }
 
+    public function test_operator_can_login_with_configured_username_and_email(): void
+    {
+        config([
+            'panel.operator.email' => 'operator-username@example.test',
+            'panel.operator.username' => 'operator-uji',
+            'panel.operator.password' => 'sandi-operator-uji',
+        ]);
+
+        $this->seed();
+        $this->assertDatabaseHas('users', ['username' => 'operator-uji']);
+
+        $this->followingRedirects()->post('/login', ['email' => 'operator-uji', 'password' => 'sandi-operator-uji'])
+            ->assertOk()
+            ->assertSee('Dashboard', false);
+
+        $this->post('/logout');
+
+        $this->followingRedirects()->post('/login', ['email' => 'operator-username@example.test', 'password' => 'sandi-operator-uji'])
+            ->assertOk()
+            ->assertSee('Dashboard', false);
+    }
+
     public function test_seeder_does_not_create_a_default_admin_account(): void
     {
         config(['panel.ketua.email' => null, 'panel.ketua.password' => null]);

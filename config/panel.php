@@ -15,6 +15,7 @@ return [
      */
     'operator' => [
         'email' => env('OPERATOR_EMAIL', 'operator@example.test'),
+        'username' => env('OPERATOR_USERNAME', 'operator'),
         'password' => env('OPERATOR_PASSWORD') ?: env('DEMO_PASSWORD'),
     ],
 

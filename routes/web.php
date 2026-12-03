@@ -24,7 +24,7 @@ Route::middleware('guest')->group(function () {
         // Field "email" menerima email ATAU username; kolom ditentukan dari bentuk isinya.
         $field = filter_var($data['email'], FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
         if (! Auth::attempt([$field => $data['email'], 'password' => $data['password']])) {
-            throw ValidationException::withMessages(['email' => 'Email atau kata sandi salah.']);
+            throw ValidationException::withMessages(['email' => 'Email, username, atau kata sandi salah.']);
         }
         $request->session()->regenerate();
         // Jejak audit login: hanya identifier dan IP. Password/token tidak pernah dicatat.

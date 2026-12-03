@@ -72,7 +72,7 @@ Ketentuan penting:
 - Jangan menggunakan `APP_KEY` dari mesin development. Buat key baru satu kali di server dan jangan menggantinya setelah aplikasi digunakan.
 - Jangan memakai user database `root`.
 - `APP_URL` harus memakai domain final dan `https://`.
-- Isi `OPERATOR_EMAIL` dengan alamat asli dan `OPERATOR_PASSWORD` dengan kata sandi kuat sebelum seeding pertama, lalu hapus nilai `OPERATOR_PASSWORD` dari `.env` setelah seeding berhasil (lihat §4). Tanpa kata sandi, seeder sengaja berhenti di production; kata sandi acak tidak dipakai karena berarti tidak ada seorang pun yang bisa login.
+- Isi `OPERATOR_EMAIL` dengan alamat asli, `OPERATOR_USERNAME` dengan username login, dan `OPERATOR_PASSWORD` dengan kata sandi kuat sebelum seeding pertama, lalu hapus nilai `OPERATOR_PASSWORD` dari `.env` setelah seeding berhasil (lihat §4). Tanpa kata sandi, seeder sengaja berhenti di production; kata sandi acak tidak dipakai karena berarti tidak ada seorang pun yang bisa login.
 - Akun ketua opsional: isi `KETUA_EMAIL`, `KETUA_USERNAME`, dan `KETUA_PASSWORD` hanya jika diperlukan. Tidak ada akun admin dengan kata sandi default.
 - Jika server belum menggunakan HTTPS, jangan membuka aplikasi ke publik. Pasang TLS terlebih dahulu.
 
