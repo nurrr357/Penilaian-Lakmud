@@ -111,29 +111,40 @@
 <section class="lak-card lak-metric">
 <p class="lak-metric__label">Jumlah peserta</p>
 <p class="lak-metric__value">{{ number_format((int) $analysis['n'], 0, ',', '.') }}</p>
-<p class="lak-metric__note">pasangan peringkat</p>
+<p class="lak-metric__note">pasangan peringkat yang dibandingkan</p>
 </section>
 <section class="lak-card lak-metric">
 <p class="lak-metric__label">Koefisien Spearman</p>
 <p class="lak-metric__value">{{ $decimal((float) $analysis['rho'], 4) }}</p>
-<p class="lak-metric__note">skala -1 sampai 1</p>
+<p class="lak-metric__note">+1 searah, -1 berlawanan</p>
 </section>
 <section class="lak-card lak-metric">
 <p class="lak-metric__label">p-value</p>
 <p class="lak-metric__value">{{ $scientific((float) $analysis['p_value']) }}</p>
-<p class="lak-metric__note">hubungan tidak nol</p>
+<p class="lak-metric__note">di bawah 0,05 dianggap signifikan</p>
 </section>
-<section class="lak-card lak-metric">
+<section class="lak-card lak-metric lak-metric--ci">
 <p class="lak-metric__label">95% CI</p>
 <p class="lak-metric__value">{{ $decimal((float) $analysis['ci_low'], 4) }} sampai {{ $decimal((float) $analysis['ci_high'], 4) }}</p>
-<p class="lak-metric__note">batas bawah dan batas atas (Fisher z)</p>
+<p class="lak-metric__note">rentang rho populasi (Fisher z)</p>
 </section>
 <section class="lak-card lak-metric">
 <p class="lak-metric__label">rho kuadrat</p>
 <p class="lak-metric__value">{{ $decimal((float) $analysis['rho_squared'], 2) }}</p>
-<p class="lak-metric__note">{{ $decimal((float) $analysis['rho_squared'] * 100, 2) }}% variasi peringkat</p>
+<p class="lak-metric__note">{{ $decimal((float) $analysis['rho_squared'] * 100, 2) }}% variasi peringkat dijelaskan</p>
 </section>
 </div>
+
+<section class="lak-card spearman-help" aria-labelledby="spearman-help-title">
+<h2 class="lak-card__title" id="spearman-help-title">Arti angka ringkasan</h2>
+<dl class="spearman-help__list">
+<div><dt>Jumlah peserta</dt><dd>Banyak pasangan peringkat 5 aspek dan MOORA yang dibandingkan. Semakin besar n, semakin stabil perkiraan hubungan.</dd></div>
+<div><dt>Koefisien Spearman (rho)</dt><dd>Ukuran arah dan kekuatan hubungan urutan, dari -1 sampai +1. Nilai +1 berarti urutan sama, -1 berarti urutan terbalik, 0 berarti tidak ada hubungan monotonik.</dd></div>
+<div><dt>p-value</dt><dd>Peluang memperoleh hubungan sekuat ini bila sebenarnya tidak ada hubungan. Nilai di bawah 0,05 biasanya dianggap signifikan.</dd></div>
+<div><dt>95% CI</dt><dd>Rentang nilai rho populasi yang masih mungkin. Dihitung dengan transformasi Fisher z. Bila rentang memuat nol, hasil belum cukup kuat.</dd></div>
+<div><dt>rho kuadrat</dt><dd>Proporsi variasi peringkat MOORA yang dapat dijelaskan oleh peringkat 5 aspek. Nilai 0,55 berarti sekitar 55% variasi peringkat dijelaskan.</dd></div>
+</dl>
+</section>
 
 <div class="lak-alert lak-alert--info" role="status">
 <p>rho {{ $decimal((float) $analysis['rho'], 4) }} untuk {{ number_format((int) $analysis['n'], 0, ',', '.') }} peserta. Spearman mengukur kesamaan urutan peringkat, bukan akurasi nilai.</p>
@@ -141,7 +152,8 @@
 
 <section class="lak-card" aria-labelledby="spearman-scatter-title">
 <h2 class="lak-card__title" id="spearman-scatter-title">Sebaran peringkat</h2>
-<p class="subtitle">Rank 5 Aspek dibanding Rank MOORA. Garis putus-putus menandai peringkat identik.</p>
+<p class="subtitle">Setiap titik mewakili satu peserta: sumbu X Rank 5 Aspek, sumbu Y Rank MOORA. Garis putus-putus menandai rank yang identik. Titik dekat garis berarti kedua urutan sepakat; titik jauh berarti urutannya berbeda.</p>
+<p class="spearman-chart-hint">Arahkan kursor ke titik untuk melihat nama, kedua rank, dan selisih rank. Arahkan ke garis putus-putus untuk penjelasan garis.</p>
 <div class="spearman-chart-wrap" tabindex="0" role="region" aria-label="Diagram sebar peringkat kegiatan {{ $event->name }}">
 {!! $scatter !!}
 </div>
@@ -149,7 +161,8 @@
 
 <section class="lak-card" aria-labelledby="spearman-histogram-title">
 <h2 class="lak-card__title" id="spearman-histogram-title">Distribusi selisih peringkat</h2>
-<p class="subtitle">Selisih absolut Rank 5 Aspek dan Rank MOORA per peserta, dikelompokkan dalam 10 selang.</p>
+<p class="subtitle">Setiap batang mewakili satu selang selisih absolut |Rank 5 Aspek − Rank MOORA|. Batang di kiri berarti selisih kecil dan urutan lebih sepakat; batang di kanan berarti selisih besar.</p>
+<p class="spearman-chart-hint">Arahkan kursor ke batang untuk melihat rentang selisih dan jumlah peserta.</p>
 <div class="spearman-chart-wrap" tabindex="0" role="region" aria-label="Histogram selisih peringkat kegiatan {{ $event->name }}">
 {!! $histogram !!}
 </div>

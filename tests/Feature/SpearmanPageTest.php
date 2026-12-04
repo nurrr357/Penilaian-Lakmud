@@ -84,6 +84,10 @@ class SpearmanPageTest extends TestCase
             ->assertDontSee('Validasi Excel vs Web')
             ->assertSee('data-modal-open="spearman-detail-'.$registration->id.'"', false)
             ->assertSee('Rumus Spearman')
+            ->assertSee('Tahap 4 - Rumus Spearman')
+            ->assertSee('Tahap 6 - Interpretasi')
+            ->assertSee('Arti angka ringkasan')
+            ->assertSee('Arahkan kursor ke titik')
             ->assertSee('Rata-rata 5 Aspek')
             ->assertSee('Nilai MOORA dari Menu Ranking')
             ->assertSee('Rata-rata 5 Aspek Excel')
@@ -106,7 +110,7 @@ class SpearmanPageTest extends TestCase
         $this->get('/evaluasi-spearman?q='.urlencode('PESERTA 3'))
             ->assertOk()
             ->assertSee('PESERTA 3')
-            ->assertDontSee('PESERTA 4')
+            ->assertDontSee('PESERTA 4</th>', false)
             ->assertViewHas('listing', fn ($listing) => $listing->total() === 1 && count($listing) === 1)
             ->assertViewHas('analysis', fn ($analysis) => $analysis['n'] === 10);
 

@@ -4,6 +4,7 @@ import 'katex/dist/katex.min.css';
 import { mountSidebar } from './ui/sidebar';
 import { mountButtonLoading } from './ui/button-loading';
 import { mountCharts } from './ui/charts';
+import { mountSpearmanTooltips } from './ui/spearman-tooltip';
 
 /* Render rumus. Dipanggil (1) saat halaman dimuat untuk elemen statis seperti halaman
    Perhitungan, dan (2) setelah isi <template> dipindah ke [data-modal-body], karena
@@ -27,6 +28,7 @@ renderFormulas(document);
 mountSidebar();
 mountButtonLoading();
 mountCharts();
+mountSpearmanTooltips();
 
 let dirtyForm = null;
 document.querySelectorAll('[data-unsaved]').forEach(form => form.addEventListener('input', () => { dirtyForm = form; }));

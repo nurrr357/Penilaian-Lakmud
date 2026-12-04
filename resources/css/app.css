@@ -1,12 +1,12 @@
 /* ==========================================================================
-   Panel Penilaian LAKMUD — berkas masuk CSS.
+   Panel Penilaian LAKMUD â€” berkas masuk CSS.
    Struktur mengikuti proyek sumber D:/huda/project/laravel/lakmud:
-     tokens.css            → token (sumber kebenaran warna/ukuran)
-     components/icons.css  → md-icon, tombol ikon, varian .lak-btn
-     legacy/app-lama.css   → CSS panel ini sebelum reskin (selama transisi)
+     tokens.css            â†’ token (sumber kebenaran warna/ukuran)
+     components/icons.css  â†’ md-icon, tombol ikon, varian .lak-btn
+     legacy/app-lama.css   â†’ CSS panel ini sebelum reskin (selama transisi)
    Dokumen acuan: docs/audit-style-lakmud-untuk-panel-penilaian.md
 
-   Catatan penerapan (dokumen §1.6, keputusan yang menyimpang dari dokumen):
+   Catatan penerapan (dokumen Â§1.6, keputusan yang menyimpang dari dokumen):
    1. legacy diimpor SEBELUM komponen LAKMUD supaya kelas baru menang pada
       selector yang sama (.pagination, .table-wrap, .card/.lak-card).
    2. Kelas lama yang dikunci test suite tetap hidup sebagai alias:
@@ -14,19 +14,19 @@
       tests/Feature/AspekMooraPagesTest.php mengunci literal
       `class="crud-modal" aria-labelledby="..."  data-reopen`.
    3. --lakmud-surface-bright didefinisikan di sini (dipakai icons.css,
-      tidak ada di tokens.css) — dokumen §15.4 butir 6.
+      tidak ada di tokens.css) â€” dokumen Â§15.4 butir 6.
    ========================================================================== */
 @import './tokens.css';
 @import './legacy/app-lama.css';
 @import './components/icons.css';
 
 :root {
-  /* Dokumen §3 catatan: dipakai icons.css dengan fallback #fff. */
+  /* Dokumen Â§3 catatan: dipakai icons.css dengan fallback #fff. */
   --lakmud-surface-bright: #ffffff;
 }
 
 /* ==========================================================================
-   Lapisan dasar (dokumen §6.2)
+   Lapisan dasar (dokumen Â§6.2)
    ========================================================================== */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -53,7 +53,7 @@ html { scroll-padding-top: calc(var(--app-topbar-height) + 16px); scroll-behavio
 a { color: var(--lakmud-primary); }
 
 /* ==========================================================================
-   Shell aplikasi (dokumen §6.2, §6.5)
+   Shell aplikasi (dokumen Â§6.2, Â§6.5)
    ========================================================================== */
 .app-shell { display: flex; min-height: 100dvh; }
 
@@ -140,7 +140,7 @@ a { color: var(--lakmud-primary); }
   html { scroll-behavior: auto; }
 }
 
-/* Rail desktop (dokumen §6.5) */
+/* Rail desktop (dokumen Â§6.5) */
 @media (min-width: 840px) {
   .app-sidebar {
     transform: none; position: sticky; bottom: auto; top: 0;
@@ -181,7 +181,7 @@ a { color: var(--lakmud-primary); }
 
 @media (min-width: 600px) { .app-content { padding: var(--app-page-gutter); } }
 
-/* Breakpoint compact (dokumen §7) */
+/* Breakpoint compact (dokumen Â§7) */
 @media (max-width: 599px) {
   .app-content { padding: 18px; }
   .lak-card { padding: 18px; }
@@ -200,14 +200,14 @@ a { color: var(--lakmud-primary); }
    ========================================================================== */
 .lak-field > label { display: block; margin-bottom: 0; }
 .app-backdrop[hidden] { display: none; }
-.skip { /* alias lama .skip → .skip-link */ position: fixed; top: 8px; left: 8px; z-index: 100; transform: translateY(-150%); background: var(--lakmud-card); color: var(--lakmud-on-surface); padding: 10px 16px; border: 2px solid var(--lakmud-info); border-radius: var(--app-button-radius); }
+.skip { /* alias lama .skip â†’ .skip-link */ position: fixed; top: 8px; left: 8px; z-index: 100; transform: translateY(-150%); background: var(--lakmud-card); color: var(--lakmud-on-surface); padding: 10px 16px; border: 2px solid var(--lakmud-info); border-radius: var(--app-button-radius); }
 .skip:focus { transform: none; }
 
 /* ==========================================================================
-   Komponen (dokumen §8)
+   Komponen (dokumen Â§8)
    ========================================================================== */
 
-/* --- Tombol: varian yang belum ada di components/icons.css (§8.1) ---
+/* --- Tombol: varian yang belum ada di components/icons.css (Â§8.1) ---
    icons.css hanya memuat filled/outlined/text/sm; danger & tonal ditambahkan di sini
    supaya tidak mewarisi `button{background:#0d6560;color:white}` dari CSS legacy. */
 .lak-btn--danger { background: transparent; color: var(--lakmud-error); }
@@ -215,7 +215,7 @@ a { color: var(--lakmud-primary); }
 .lak-btn--tonal { background: var(--lakmud-primary-container); color: var(--lakmud-on-primary-container); }
 .lak-btn--tonal:hover { filter: brightness(1.04); }
 
-/* --- Kartu (§8.2) --- */
+/* --- Kartu (Â§8.2) --- */
 .lak-card {
   background: var(--lakmud-card);
   border: 1px solid var(--lakmud-outline-variant);
@@ -235,7 +235,7 @@ a { color: var(--lakmud-primary); }
 .lak-card--flush > .table-wrap,
 .lak-card--flush > .table-scroll { border: 0; border-radius: 0 0 var(--app-table-radius) var(--app-table-radius); }
 
-/* --- Page header & breadcrumb (§8.3) --- */
+/* --- Page header & breadcrumb (Â§8.3) --- */
 .page-header {
   display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
   gap: 12px; margin-bottom: var(--app-section-gap);
@@ -249,7 +249,7 @@ a { color: var(--lakmud-primary); }
 .app-breadcrumb li + li::before { content: '/'; margin-right: 6px; }
 .app-breadcrumb a { color: inherit; text-decoration: none; }
 
-/* --- Tabel (§8.5) --- */
+/* --- Tabel (Â§8.5) --- */
 .table-wrap,
 .table-scroll {
   overflow-x: auto; max-width: 100%;
@@ -265,7 +265,7 @@ a { color: var(--lakmud-primary); }
 
 /* Header lengket harus SELALU di atas kolom lengket (z-index 3 > 1). Bila keduanya
    bernilai sama, sel data yang datang belakangan di DOM menutupi header kolom 2 saat
-   halaman digulir. Nilai 3/1 mengikuti komponen grid di §8.5 dokumen style. */
+   halaman digulir. Nilai 3/1 mengikuti komponen grid di Â§8.5 dokumen style. */
 .lak-table thead th {
   position: sticky; top: 0; z-index: 3;
   background: var(--lakmud-surface-container);
@@ -284,7 +284,7 @@ a { color: var(--lakmud-primary); }
   box-shadow: 1px 0 0 var(--lakmud-outline-variant), inset 0 -1px 0 var(--lakmud-outline-variant);
 }
 /* Header kolom kunci ikut menempel di kiri supaya sejajar dengan isinya saat tabel
-   bergulir mendatar (pola yang sama dengan kolom kunci di §8.5). z-index 4 menaruhnya
+   bergulir mendatar (pola yang sama dengan kolom kunci di Â§8.5). z-index 4 menaruhnya
    di atas header lain yang lewat di belakangnya. */
 .lak-table thead th:nth-child(2) {
   left: 0; z-index: 4;
@@ -294,7 +294,7 @@ a { color: var(--lakmud-primary); }
 .lak-table td .wrap,
 .lak-table th .wrap { white-space: normal; overflow-wrap: anywhere; }
 
-/* --- Pagination (§8.5) --- */
+/* --- Pagination (Â§8.5) --- */
 .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: var(--app-section-gap); font-size: 14px; padding: 0; }
 .pagination__label { margin: 0 auto 0 0; color: var(--lakmud-on-surface-variant); }
 .pagination__item {
@@ -309,7 +309,7 @@ a.pagination__item:hover { background: var(--lakmud-surface-container-high); }
 .pagination__item.is-current { background: var(--lakmud-primary); border-color: var(--lakmud-primary); color: var(--lakmud-on-primary); font-weight: 600; }
 .pagination__item.is-disabled { color: var(--lakmud-on-surface-variant); opacity: .55; }
 
-/* --- Formulir (§8.6) --- */
+/* --- Formulir (Â§8.6) --- */
 .lak-form { display: grid; gap: 16px; }
 .lak-form--sections { gap: var(--app-section-gap); }
 .lak-form__grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
@@ -343,7 +343,7 @@ a.pagination__item:hover { background: var(--lakmud-surface-container-high); }
 .lak-fieldset { border: 1px solid var(--lakmud-outline-variant); border-radius: 12px; padding: 16px; }
 .lak-fieldset legend, .lak-fieldset__legend { font-size: 13px; font-weight: 600; padding: 0 8px; color: var(--lakmud-on-surface-variant); }
 
-/* --- Alert & badge (§8.7) --- */
+/* --- Alert & badge (Â§8.7) --- */
 .alert, .notice { padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; font-size: 14px; }
 .alert--success, .notice { background: var(--lakmud-success-container); color: var(--lakmud-success); }
 .alert--error { background: var(--lakmud-error-container); color: var(--lakmud-error); }
@@ -374,7 +374,7 @@ a.pagination__item:hover { background: var(--lakmud-surface-container-high); }
 .lak-badge--predicate-e { background: var(--lakmud-error-container); color: var(--lakmud-error); }
 .lak-status-text { font-weight: 600; }
 
-/* --- Blok pendukung & utility (§8.8) --- */
+/* --- Blok pendukung & utility (Â§8.8) --- */
 .lak-filter-bar { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: var(--app-section-gap); }
 .lak-filter-bar > * { min-width: 0; }
 /* Kartu angka dashboard. Chromenya memakai .lak-card yang sudah ada supaya border,
@@ -428,11 +428,11 @@ a.pagination__item:hover { background: var(--lakmud-surface-container-high); }
 }
 @media print { .no-print { display: none !important; } }
 
-/* Rumus KaTeX, dipindah dari legacy/app-lama.css (audit KaTeX §5.1) */
+/* Rumus KaTeX, dipindah dari legacy/app-lama.css (audit KaTeX Â§5.1) */
 .formula { max-width: 100%; overflow-x: auto; padding: 8px 0; }
 .formula .katex-display { margin: .5rem 0; }
 
-/* --- Dialog (§8.9). .crud-modal = alias lama yang dikunci test suite. --- */
+/* --- Dialog (Â§8.9). .crud-modal = alias lama yang dikunci test suite. --- */
 .lak-modal, .crud-modal {
   width: min(680px, calc(100vw - 32px));
   max-height: min(84vh, 760px);
@@ -456,7 +456,7 @@ a.pagination__item:hover { background: var(--lakmud-surface-container-high); }
 .lak-modal__title, .crud-modal > h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .lak-modal__body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 20px; }
 .lak-modal__meta { margin: 0 0 12px; font-size: 12.5px; color: var(--lakmud-on-surface-variant); }
-/* Sub-judul dan rumus di dalam modal (audit KaTeX §5.2) */
+/* Sub-judul dan rumus di dalam modal (audit KaTeX Â§5.2) */
 .lak-modal__body .formula { padding: 0 0 8px; }
 .lak-modal__body .formula .katex-display { margin: 0; }
 .lak-modal__subtitle { margin: 20px 0 8px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--lakmud-on-surface-variant); }
@@ -486,7 +486,7 @@ a.pagination__item:hover { background: var(--lakmud-surface-container-high); }
 .crud-modal__foot { padding: 12px 20px 16px; border-top: 1px solid var(--lakmud-outline-variant); }
 .crud-modal__foot .lak-form__actions { margin-top: 0; justify-content: flex-end; }
 
-/* --- Navigasi sidebar (§8.12) --- */
+/* --- Navigasi sidebar (Â§8.12) --- */
 .app-nav-group { margin: 12px 0 4px; padding: 0 12px; }
 .app-nav-group:first-child { margin-top: 4px; }
 .app-nav-group__title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--lakmud-on-surface-variant); }
@@ -504,7 +504,7 @@ a.pagination__item:hover { background: var(--lakmud-surface-container-high); }
 .app-nav-link span.label { text-overflow: ellipsis; overflow: hidden; }
 .app-nav-link:focus-visible { outline: 2px solid var(--lakmud-primary); outline-offset: -2px; }
 
-/* --- Halaman login (§8.14) --- */
+/* --- Halaman login (Â§8.14) --- */
 .auth-wrap { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--lakmud-surface); }
 .auth-split { display: grid; grid-template-columns: 1fr; min-height: 100dvh; }
 .auth-identity { display: none; }
@@ -537,3 +537,50 @@ a.pagination__item:hover { background: var(--lakmud-surface-container-high); }
 .auth-form { display: grid; gap: 16px; }
 .auth-form .lak-field { gap: 6px; }
 .auth-remember { display: flex; align-items: center; gap: 12px; }
+
+/* ==========================================================================
+   Halaman Spearman: penjelasan kartu, petunjuk grafik, dan tooltip interaktif.
+   ========================================================================== */
+.spearman-help__list { display: grid; gap: 10px; margin: 0; }
+.spearman-help__list > div {
+  display: grid;
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+  gap: 6px 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--lakmud-outline-variant);
+}
+.spearman-help__list > div:first-child { padding-top: 0; border-top: 0; }
+.spearman-help__list dt { font-size: 13px; font-weight: 700; }
+.spearman-help__list dd { margin: 0; font-size: 13px; line-height: 1.55; color: var(--lakmud-on-surface-variant); }
+.spearman-chart-hint { margin: 6px 0 0; font-size: 12px; color: var(--lakmud-on-surface-variant); }
+.spearman-substitution {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--lakmud-outline-variant);
+  border-radius: 8px;
+  background: var(--lakmud-surface-container);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.spearman-tooltip {
+  position: fixed;
+  z-index: 90;
+  max-width: 260px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #0f0f0f;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+  transform: translate(-50%, -115%);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 22%);
+}
+@media (max-width: 599px) {
+  .spearman-help__list > div { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Area hover lebih lebar untuk garis putus-putus Spearman. Garis tipis tetap
+   terlihat, tetapi target pointer memakai garis transparan 16 px. */
+.spearman-chart__diagonal { pointer-events: none; }
+.spearman-chart__diagonal-hit { stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: help; }

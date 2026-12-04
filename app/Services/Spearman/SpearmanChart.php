@@ -23,7 +23,7 @@ class SpearmanChart
     /**
      * @param  array<int, array{0: int|float, 1: int|float}>  $points
      */
-    public function scatter(array $points, string $label = 'Diagram sebar peringkat'): string
+    public function scatter(array $points, string $label = 'Diagram sebar peringkat', array $names = []): string
     {
         $maxRank = 1;
 
@@ -56,6 +56,16 @@ class SpearmanChart
 
         $parts[] = sprintf('<line class="spearman-chart__axis" x1="%d" y1="%d" x2="%d" y2="%d"/>', self::PLOT_LEFT, self::PLOT_TOP, self::PLOT_LEFT, self::PLOT_TOP + $plotHeight);
         $parts[] = sprintf('<line class="spearman-chart__axis" x1="%d" y1="%d" x2="%d" y2="%d"/>', self::PLOT_LEFT, self::PLOT_TOP + $plotHeight, self::PLOT_LEFT + $plotWidth, self::PLOT_TOP + $plotHeight);
+        $diagonalTip = 'Garis putus-putus: Rank 5 Aspek = Rank MOORA. Titik di garis berarti urutan sama; jarak dari garis menunjukkan selisih rank.';
+        $parts[] = sprintf(
+            '<line class="spearman-chart__diagonal-hit" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" data-tip="%s"><title>%s</title></line>',
+            $scaleX(1),
+            $scaleY(1),
+            $scaleX((float) $maxRank),
+            $scaleY((float) $maxRank),
+            $this->escape($diagonalTip),
+            $this->escape($diagonalTip),
+        );
         $parts[] = sprintf(
             '<line class="spearman-chart__diagonal" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"/>',
             $scaleX(1),
@@ -64,12 +74,21 @@ class SpearmanChart
             $scaleY((float) $maxRank),
         );
 
-        foreach ($points as $point) {
+        foreach ($points as $index => $point) {
+            $rankX = (float) ($point[0] ?? 1);
+            $rankY = (float) ($point[1] ?? 1);
+            $name = $names[$index] ?? null;
+            $tip = $name === null
+                ? sprintf('Rank 5 Aspek %s, Rank MOORA %s', $this->formatTick($rankX), $this->formatTick($rankY))
+                : sprintf('%s: Rank 5 Aspek %s, Rank MOORA %s, selisih %s', $name, $this->formatTick($rankX), $this->formatTick($rankY), $this->formatTick(abs($rankX - $rankY)));
+
             $parts[] = sprintf(
-                '<circle class="spearman-chart__point" cx="%.1f" cy="%.1f" r="%s"/>',
-                $scaleX((float) ($point[0] ?? 1)),
-                $scaleY((float) ($point[1] ?? 1)),
+                '<circle class="spearman-chart__point" cx="%.1f" cy="%.1f" r="%s" data-tip="%s"><title>%s</title></circle>',
+                $scaleX($rankX),
+                $scaleY($rankY),
                 $pointRadius,
+                $this->escape($tip),
+                $this->escape($tip),
             );
         }
 
@@ -90,6 +109,7 @@ class SpearmanChart
         $counts = array_fill(0, $bins, 0);
         $minimum = $values === [] ? 0.0 : min($values);
         $maximum = $values === [] ? 0.0 : max($values);
+        $range = 0.0;
 
         if ($values !== []) {
             $range = $maximum - $minimum;
@@ -129,12 +149,17 @@ class SpearmanChart
             $barHeight = ($count / $maxCount) * $plotHeight;
             $x = self::PLOT_LEFT + ($index * $barWidth) + ($barGap / 2);
             $y = self::PLOT_TOP + $plotHeight - $barHeight;
+            $low = $range <= 0.0 ? $minimum : $minimum + ($index * ($range / $bins));
+            $high = $range <= 0.0 ? $minimum : $minimum + (($index + 1) * ($range / $bins));
+            $tip = sprintf('Selisih %s sampai %s: %d peserta', $this->formatTick($low), $this->formatTick($high), $count);
             $parts[] = sprintf(
-                '<rect class="spearman-chart__bar" x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3"/>',
+                '<rect class="spearman-chart__bar" x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="3" data-tip="%s"><title>%s</title></rect>',
                 $x,
                 $y,
                 $barWidth - $barGap,
                 $barHeight,
+                $this->escape($tip),
+                $this->escape($tip),
             );
         }
 

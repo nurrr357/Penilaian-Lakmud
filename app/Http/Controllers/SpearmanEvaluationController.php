@@ -61,6 +61,7 @@ class SpearmanEvaluationController extends Controller
 
         $rows = $run ? $this->rows($run->id) : collect();
         $analysis = null;
+        $stages = null;
         $scatter = null;
         $histogram = null;
 
@@ -85,6 +86,7 @@ class SpearmanEvaluationController extends Controller
             $scatter = $chart->scatter(
                 $rows->map(fn (array $row): array => [$row['rank_template'], $row['rank_moora']])->all(),
                 "Diagram sebar peringkat kegiatan {$event->name} untuk {$analysis['n']} peserta.",
+                $rows->pluck('name')->all(),
             );
             $histogram = $chart->histogram(
                 $rows->map(fn (array $row): float => abs($row['d']))->all(),
@@ -116,12 +118,38 @@ class SpearmanEvaluationController extends Controller
             )->values());
         }
 
+        if ($analysis !== null) {
+            $count = (int) $analysis['n'];
+            $meanX = array_sum($analysis['x_ranks']) / $count;
+            $meanY = array_sum($analysis['y_ranks']) / $count;
+            $sumX2 = 0.0;
+            $sumY2 = 0.0;
+            $sumXY = 0.0;
+
+            foreach ($analysis['x_ranks'] as $index => $rankX) {
+                $dx = $rankX - $meanX;
+                $dy = $analysis['y_ranks'][$index] - $meanY;
+                $sumX2 += $dx ** 2;
+                $sumY2 += $dy ** 2;
+                $sumXY += $dx * $dy;
+            }
+
+            $stages = [
+                'mean_x' => $meanX,
+                'mean_y' => $meanY,
+                'sum_x2' => $sumX2,
+                'sum_y2' => $sumY2,
+                'sum_xy' => $sumXY,
+            ];
+        }
+
         return view('spearman', [
             'title' => 'Evaluasi Spearman',
             'events' => $events,
             'event' => $event,
             'run' => $run,
             'analysis' => $analysis,
+            'stages' => $stages,
             'listing' => $listing,
             'resultCount' => $rows->count(),
             'q' => $q,
