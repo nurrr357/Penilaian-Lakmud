@@ -179,6 +179,83 @@ class SpearmanChart
     }
 
     /**
+     * Grafik batang untuk nilai per peserta atau ringkasan per kegiatan.
+     *
+     * @param  array<int, array{label: string, value: float|int}>  $items
+     */
+    public function bars(array $items, string $label, string $valueLabel, int $decimals = 2, string $modifier = 'primary'): string
+    {
+        $items = array_values($items);
+
+        if ($items === []) {
+            return '';
+        }
+
+        $count = count($items);
+        $values = array_map(fn (array $item): float => max(0.0, (float) $item['value']), $items);
+        $maximum = max(1.0, max($values));
+        $width = max(self::WIDTH, min(6000, $count * 30 + self::PLOT_LEFT + self::PLOT_RIGHT));
+        $plotWidth = $width - self::PLOT_LEFT - self::PLOT_RIGHT;
+        $plotHeight = self::HEIGHT - self::PLOT_TOP - self::PLOT_BOTTOM;
+        $slot = $plotWidth / $count;
+        $gap = min(8.0, $slot * 0.2);
+        $barWidth = max(1.0, $slot - $gap);
+        $labelStep = max(1, (int) ceil($count / 12));
+
+        $parts = [sprintf(
+            '<svg class="spearman-chart" viewBox="0 0 %d %d" style="min-width:%dpx" role="img" aria-label="%s" xmlns="http://www.w3.org/2000/svg">',
+            $width,
+            self::HEIGHT,
+            $width,
+            $this->escape($label),
+        )];
+
+        foreach ([0.0, $maximum / 2, $maximum] as $tick) {
+            $y = self::PLOT_TOP + $plotHeight - ($tick / $maximum) * $plotHeight;
+            $parts[] = sprintf('<line class="spearman-chart__grid" x1="%d" y1="%.1f" x2="%d" y2="%.1f"/>', self::PLOT_LEFT, $y, $width - self::PLOT_RIGHT, $y);
+            $parts[] = sprintf('<text class="spearman-chart__tick" x="%d" y="%.1f" text-anchor="end">%s</text>', self::PLOT_LEFT - 10, $y + 4, $this->escape($this->formatTick($tick)));
+        }
+
+        foreach ($items as $index => $item) {
+            $value = $values[$index];
+            $barHeight = ($value / $maximum) * $plotHeight;
+            $x = self::PLOT_LEFT + ($index * $slot) + ($gap / 2);
+            $y = self::PLOT_TOP + $plotHeight - $barHeight;
+            $tip = sprintf('%s: %s %s', $item['label'], $this->formatValue($value, $decimals), $valueLabel);
+
+            $parts[] = sprintf(
+                '<rect class="spearman-chart__bar spearman-chart__bar--%s" x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="2" data-tip="%s"><title>%s</title></rect>',
+                $this->escape($modifier),
+                $x,
+                $y,
+                $barWidth,
+                $barHeight,
+                $this->escape($tip),
+                $this->escape($tip),
+            );
+
+            if ($index % $labelStep === 0) {
+                $labelX = $x + ($barWidth / 2);
+                $labelY = self::PLOT_TOP + $plotHeight + 18;
+                $parts[] = sprintf(
+                    '<text class="spearman-chart__xlabel" x="%.1f" y="%d" text-anchor="end" transform="rotate(-35 %.1f %d)">%s</text>',
+                    $labelX,
+                    $labelY,
+                    $labelX,
+                    $labelY,
+                    $this->escape($item['label']),
+                );
+            }
+        }
+
+        $parts[] = sprintf('<line class="spearman-chart__axis" x1="%d" y1="%d" x2="%d" y2="%d"/>', self::PLOT_LEFT, self::PLOT_TOP, self::PLOT_LEFT, self::PLOT_TOP + $plotHeight);
+        $parts[] = sprintf('<line class="spearman-chart__axis" x1="%d" y1="%d" x2="%d" y2="%d"/>', self::PLOT_LEFT, self::PLOT_TOP + $plotHeight, $width - self::PLOT_RIGHT, self::PLOT_TOP + $plotHeight);
+        $parts[] = '</svg>';
+
+        return implode('', $parts);
+    }
+
+    /**
      * @return list<int>
      */
     private function ticks(int $maximum): array
@@ -196,6 +273,11 @@ class SpearmanChart
         $text = rtrim(rtrim($text, '0'), ',');
 
         return $text === '-0' ? '0' : $text;
+    }
+
+    private function formatValue(float $value, int $decimals): string
+    {
+        return number_format($value, $decimals, ',', '.');
     }
 
     private function escape(string $value): string

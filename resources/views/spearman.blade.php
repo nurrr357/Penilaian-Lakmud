@@ -9,7 +9,6 @@
     };
     $rank = fn ($value): string => $value === null ? '-' : $trimmed((float) $value, 1);
     $delta = fn ($value): string => $value === null ? '-' : $trimmed((float) $value, 2);
-    $scientific = fn (float $value): string => str_replace('.', ',', sprintf('%.2e', $value));
     $runStatus = $run?->status;
     $runStatusLabel = match ($runStatus) {
         'valid' => 'Valid',
@@ -118,21 +117,6 @@
 <p class="lak-metric__value">{{ $decimal((float) $analysis['rho'], 4) }}</p>
 <p class="lak-metric__note">+1 searah, -1 berlawanan</p>
 </section>
-<section class="lak-card lak-metric">
-<p class="lak-metric__label">p-value</p>
-<p class="lak-metric__value">{{ $scientific((float) $analysis['p_value']) }}</p>
-<p class="lak-metric__note">di bawah 0,05 dianggap signifikan</p>
-</section>
-<section class="lak-card lak-metric lak-metric--ci">
-<p class="lak-metric__label">95% CI</p>
-<p class="lak-metric__value">{{ $decimal((float) $analysis['ci_low'], 4) }} sampai {{ $decimal((float) $analysis['ci_high'], 4) }}</p>
-<p class="lak-metric__note">rentang rho populasi (Fisher z)</p>
-</section>
-<section class="lak-card lak-metric">
-<p class="lak-metric__label">rho kuadrat</p>
-<p class="lak-metric__value">{{ $decimal((float) $analysis['rho_squared'], 2) }}</p>
-<p class="lak-metric__note">{{ $decimal((float) $analysis['rho_squared'] * 100, 2) }}% variasi peringkat dijelaskan</p>
-</section>
 </div>
 
 <section class="lak-card spearman-help" aria-labelledby="spearman-help-title">
@@ -140,9 +124,6 @@
 <dl class="spearman-help__list">
 <div><dt>Jumlah peserta</dt><dd>Banyak pasangan peringkat 5 aspek dan MOORA yang dibandingkan. Semakin besar n, semakin stabil perkiraan hubungan.</dd></div>
 <div><dt>Koefisien Spearman (rho)</dt><dd>Ukuran arah dan kekuatan hubungan urutan, dari -1 sampai +1. Nilai +1 berarti urutan sama, -1 berarti urutan terbalik, 0 berarti tidak ada hubungan monotonik.</dd></div>
-<div><dt>p-value</dt><dd>Peluang memperoleh hubungan sekuat ini bila sebenarnya tidak ada hubungan. Nilai di bawah 0,05 biasanya dianggap signifikan.</dd></div>
-<div><dt>95% CI</dt><dd>Rentang nilai rho populasi yang masih mungkin. Dihitung dengan transformasi Fisher z. Bila rentang memuat nol, hasil belum cukup kuat.</dd></div>
-<div><dt>rho kuadrat</dt><dd>Proporsi variasi peringkat MOORA yang dapat dijelaskan oleh peringkat 5 aspek. Nilai 0,55 berarti sekitar 55% variasi peringkat dijelaskan.</dd></div>
 </dl>
 </section>
 
@@ -167,6 +148,48 @@
 {!! $histogram !!}
 </div>
 </section>
+
+@if($participantCharts !== [])
+<section class="lak-card" aria-labelledby="spearman-participant-charts-title">
+<div class="lak-card__head">
+<h2 class="lak-card__title" id="spearman-participant-charts-title">Grafik per peserta</h2>
+<p class="subtitle">{{ $event->name }} · {{ number_format((int) $analysis['n'], 0, ',', '.') }} peserta</p>
+</div>
+<p class="subtitle">Arahkan kursor ke batang untuk melihat nama peserta dan nilai yang diplot. Grafik mengikuti kegiatan yang dipilih.</p>
+<div class="spearman-chart-grid">
+<div class="spearman-chart-card">
+<h3 class="spearman-chart-card__title" id="spearman-instansi-chart-title">Nilai 5 Aspek per peserta</h3>
+<p class="subtitle">Rata-rata C2 sampai C6 setelah dibagi 15 materi. Semakin tinggi batang, semakin tinggi nilai instansi.</p>
+<div class="spearman-chart-wrap" tabindex="0" role="region" aria-labelledby="spearman-instansi-chart-title">
+{!! $participantCharts['instansi'] !!}
+</div>
+</div>
+<div class="spearman-chart-card">
+<h3 class="spearman-chart-card__title" id="spearman-moora-chart-title">Peringkat MOORA per peserta</h3>
+<p class="subtitle">Peringkat 1 adalah yang terbaik. Batang lebih rendah berarti peringkat lebih baik.</p>
+<div class="spearman-chart-wrap" tabindex="0" role="region" aria-labelledby="spearman-moora-chart-title">
+{!! $participantCharts['moora'] !!}
+</div>
+</div>
+<div class="spearman-chart-card">
+<h3 class="spearman-chart-card__title" id="spearman-yi-chart-title">Yi MOORA per peserta</h3>
+<p class="subtitle">Nilai optimasi setiap peserta. Semakin tinggi batang, semakin tinggi nilai MOORA.</p>
+<div class="spearman-chart-wrap" tabindex="0" role="region" aria-labelledby="spearman-yi-chart-title">
+{!! $participantCharts['yi'] !!}
+</div>
+</div>
+<div class="spearman-chart-card">
+<h3 class="spearman-chart-card__title" id="spearman-difference-chart-title">Selisih peringkat per peserta</h3>
+<p class="subtitle">Selisih absolut antara peringkat 5 aspek dan peringkat MOORA. Batang rendah berarti kedua urutan lebih sepakat.</p>
+<div class="spearman-chart-wrap" tabindex="0" role="region" aria-labelledby="spearman-difference-chart-title">
+{!! $participantCharts['difference'] !!}
+</div>
+</div>
+</div>
+</section>
+@endif
+
+
 @endif
 
 <dialog class="lak-modal" id="spearman-detail-modal" aria-labelledby="spearman-detail-modal-title" data-modal>

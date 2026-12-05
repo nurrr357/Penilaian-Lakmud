@@ -64,6 +64,7 @@ class SpearmanEvaluationController extends Controller
         $stages = null;
         $scatter = null;
         $histogram = null;
+        $participantCharts = [];
 
         if ($rows->count() >= 3) {
             $analysis = (new SpearmanCalculator)->analyze(
@@ -93,6 +94,38 @@ class SpearmanEvaluationController extends Controller
                 10,
                 "Histogram selisih absolut peringkat kegiatan {$event->name} untuk {$analysis['n']} peserta.",
             );
+
+            $participantCharts = [
+                'instansi' => $chart->bars(
+                    $rows->map(fn (array $row): array => ['label' => $row['name'], 'value' => (float) $row['template_value']])->all(),
+                    "Nilai 5 aspek per peserta kegiatan {$event->name}",
+                    'nilai 5 aspek',
+                    2,
+                    'instansi',
+                ),
+                'moora' => $chart->bars(
+                    $rows->map(fn (array $row): array => ['label' => $row['name'], 'value' => (float) $row['rank_moora']])->all(),
+                    "Peringkat MOORA per peserta kegiatan {$event->name}",
+                    'peringkat',
+                    1,
+                    'moora',
+                ),
+                'yi' => $chart->bars(
+                    $rows->map(fn (array $row): array => ['label' => $row['name'], 'value' => (float) $row['yi']])->all(),
+                    "Yi MOORA per peserta kegiatan {$event->name}",
+                    'Yi',
+                    4,
+                    'moora',
+                ),
+                'difference' => $chart->bars(
+                    $rows->map(fn (array $row): array => ['label' => $row['name'], 'value' => abs((float) $row['d'])])->all(),
+                    "Selisih peringkat per peserta kegiatan {$event->name}",
+                    'selisih peringkat',
+                    2,
+                    'difference',
+                ),
+            ];
+
         }
 
         $q = mb_substr(trim($request->string('q')->toString()), 0, 200);
@@ -155,6 +188,7 @@ class SpearmanEvaluationController extends Controller
             'q' => $q,
             'scatter' => $scatter,
             'histogram' => $histogram,
+            'participantCharts' => $participantCharts,
             'page' => 'spearman',
         ]);
     }
