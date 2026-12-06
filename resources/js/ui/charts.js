@@ -5,6 +5,30 @@ import { Chart } from 'frappe-charts';
    Token dibaca saat mount, bukan ditulis ulang sebagai hex di JS. */
 const warna = nama => getComputedStyle(document.documentElement).getPropertyValue(nama).trim() || '#0d6560';
 
+/* Frappe menghitung label sumbu dari pecahan biner, jadi nilai seperti 0,3 bisa tercetak
+   "0.30000000000000004". Rapikan hanya label sumbu Y: bilangan bulat tanpa desimal, selain
+   itu satu desimal dengan koma. Label X berisi nama peserta dan tidak disentuh. */
+const rapikanAngkaSumbu = teks => {
+    const angka = Number(String(teks).trim().replace(',', '.'));
+    if (!Number.isFinite(angka)) return teks;
+    const hasil = angka.toFixed(1).replace('.', ',');
+    return hasil.endsWith(',0') ? hasil.slice(0, -2) : hasil;
+};
+
+const rapikanSumbuY = wadah => {
+    wadah.querySelectorAll('.y.axis text').forEach(label => {
+        const teks = label.textContent;
+        const rapi = rapikanAngkaSumbu(teks);
+        if (rapi === teks) return;
+        // Ganti isi node teks, bukan textContent, supaya observer tidak memicu dirinya sendiri.
+        if (label.firstChild?.nodeType === 3) {
+            label.firstChild.data = rapi;
+        } else {
+            label.textContent = rapi;
+        }
+    });
+};
+
 /**
  * Animasi masuk sengaja dimatikan (animate: 0). Di 1.6.2, draw(true) yang dipicu ResizeObserver
  * bertabrakan dengan pertukaran node SVG milik animasi SMIL, dan tabrakan itu melempar
@@ -36,5 +60,8 @@ export function mountCharts() {
                     : nilai => Number(nilai).toFixed(4).replace('.', ','),
             },
         });
+
+        rapikanSumbuY(el);
+        new MutationObserver(() => rapikanSumbuY(el)).observe(el, { childList: true, subtree: true });
     });
 }

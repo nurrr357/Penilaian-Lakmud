@@ -199,7 +199,8 @@ class AspekMooraPagesTest extends TestCase
             $expected['assessment_type'] = $field;
         }
         $this->assertDatabaseHas($table, $expected);
-        $this->get('/'.$page.'?event_id='.$event.'&material_id='.$material)->assertSee($field === 'attendance' ? 'Hadir' : $value);
+        $this->get('/'.$page.'?event_id='.$event.'&material_id='.$material)
+            ->assertSee($field === 'attendance' ? 'Hadir' : number_format((float) $value, 2, ',', '.'));
     }
 
     public function test_saving_one_modal_leaves_off_page_records_untouched(): void

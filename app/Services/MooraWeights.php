@@ -35,8 +35,9 @@ class MooraWeights
     }
 
     /**
-     * Ubah bobot global. Perubahan ditolak selama masih ada hasil yang sah, karena hasil itu
-     * dihitung dengan bobot lain dan harus dibuka kuncinya lebih dulu.
+     * Ubah bobot global. Hasil yang masih sah memakai bobot lama, jadi run itu diarsipkan
+     * (status stale) dalam transaksi yang sama. Kegiatan yang sudah difinalisasi tetap harus
+     * dibuka kuncinya lebih dulu.
      *
      * @param  array<int, mixed>  $weights
      *
@@ -49,6 +50,10 @@ class MooraWeights
         DB::transaction(function () use ($bobot) {
             $this->ensureUnlocked();
             $sekarang = now();
+            $arsip = DB::table('moora_runs')->where('status', 'valid')->update([
+                'status' => 'stale',
+                'updated_at' => $sekarang,
+            ]);
             $baris = DB::table('moora_weights')->orderBy('id')->first();
             $nilai = ['weights' => json_encode($bobot), 'updated_by' => auth()->id(), 'updated_at' => $sekarang];
 
@@ -58,7 +63,7 @@ class MooraWeights
                 DB::table('moora_weights')->insert($nilai + ['created_at' => $sekarang]);
             }
 
-            activity()->causedBy(auth()->user())->withProperties(['weights' => $bobot])->log('criteria.weights.updated');
+            activity()->causedBy(auth()->user())->withProperties(['weights' => $bobot, 'archived_runs' => $arsip])->log('criteria.weights.updated');
         });
     }
 
@@ -75,16 +80,16 @@ class MooraWeights
             return 'Kegiatan '.$terkunci.' sudah difinalisasi. Buka kunci kegiatan itu di halaman Hasil Perangkingan sebelum mengubah bobot.';
         }
 
-        $sah = DB::table('moora_runs')->join('lakmud_events', 'lakmud_events.id', '=', 'moora_runs.lakmud_event_id')
-            ->where('moora_runs.status', 'valid')->orderBy('moora_runs.id')->value('lakmud_events.name');
-
-        if ($sah !== null) {
-            // Hasil yang masih sah belum difinalisasi, jadi tombol Buka kunci belum ada di halaman
-            // hasil. Perubahan input membuat run itu menjadi arsip, dan setelah itu bobot terbuka.
-            return 'Kegiatan '.$sah.' punya hasil perhitungan yang sah. Simpan ulang salah satu input penilaian di kegiatan itu supaya hasilnya menjadi arsip, atau finalisasi lalu buka kunci di halaman Hasil Perangkingan.';
-        }
-
         return null;
+    }
+
+    /**
+     * Jumlah hasil sah yang akan menjadi arsip bila bobot disimpan. Dipakai halaman kriteria
+     * untuk memberi peringatan sebelum operator mengubah bobot global.
+     */
+    public function validResultCount(): int
+    {
+        return DB::table('moora_runs')->where('status', 'valid')->count();
     }
 
     /**

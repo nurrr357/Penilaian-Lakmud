@@ -68,6 +68,24 @@ class ManagementPagesTest extends TestCase
         }
     }
 
+    public function test_tanggal_selesai_sebelum_mulai_ditolak_dengan_pesan_indonesia(): void
+    {
+        $this->seed();
+        $user = User::factory()->create()->assignRole('operator_penilaian');
+
+        $this->actingAs($user)->from('/kegiatan')->post('/kegiatan', [
+            'name' => 'TEST tanggal terbalik',
+            'organization' => 'TEST',
+            'venue' => 'TEST',
+            'start_date' => '2026-10-10',
+            'end_date' => '2026-10-09',
+        ])->assertSessionHasErrors([
+            'end_date' => 'Isian tanggal selesai harus setelah atau sama dengan tanggal mulai.',
+        ]);
+
+        $this->assertDatabaseMissing('lakmud_events', ['name' => 'TEST tanggal terbalik']);
+    }
+
     public function test_management_pages_have_separate_tables_and_modal_forms_and_event_rows_only_have_crud_actions(): void
     {
         $this->seed();

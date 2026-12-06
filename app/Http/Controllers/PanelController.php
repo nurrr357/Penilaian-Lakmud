@@ -200,11 +200,22 @@ class PanelController extends Controller
         return view('criteria', [
             'bobot' => (new MooraWeights)->current(),
             'terkunci' => (new MooraWeights)->lockReason(),
+            'arsip' => (new MooraWeights)->validResultCount(),
         ]);
     }
 
     public function saveWeights(Request $request)
     {
+        // Input bobot memakai koma agar konsisten dengan tampilan angka lain. Ubah ke titik
+        // sebelum validasi numeric Laravel, tanpa mengubah nilai yang tersimpan.
+        $weights = $request->input('weights');
+        if (is_array($weights)) {
+            $request->merge(['weights' => array_map(
+                fn ($nilai) => is_string($nilai) ? str_replace(',', '.', trim($nilai)) : $nilai,
+                $weights,
+            )]);
+        }
+
         $data = $request->validate([
             'weights' => ['required', 'array', 'size:'.MooraWeights::COUNT],
             'weights.*' => ['required', 'numeric', 'min:0.0001', 'max:1'],

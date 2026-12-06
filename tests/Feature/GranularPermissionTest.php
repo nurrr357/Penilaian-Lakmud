@@ -33,6 +33,7 @@ class GranularPermissionTest extends TestCase
 
         $ketua = User::where('username', 'ketua')->first();
         $this->assertNotSame('sandi-ketua-uji', $ketua->password, 'Password tidak boleh tersimpan plaintext.');
+        $this->assertTrue($ketua->hasRole('superadmin'), 'Akun pemantau memegang peran superadmin.');
 
         $this->post('/logout'); // pastikan guest
         // intended() mengembalikan URL terakhir yang diminta ('/'), jadi cek isi halaman
@@ -64,9 +65,30 @@ class GranularPermissionTest extends TestCase
             ->assertSee('Dashboard', false);
     }
 
+    public function test_configured_admin_account_gets_full_operator_role(): void
+    {
+        config([
+            'panel.admin.name' => 'Admin Operator',
+            'panel.admin.email' => 'admin-operator@example.test',
+            'panel.admin.username' => 'admin-operator',
+            'panel.admin.password' => 'sandi-admin-operator',
+        ]);
+
+        $this->seed();
+
+        $admin = User::where('username', 'admin-operator')->firstOrFail();
+        $this->assertTrue($admin->hasRole('operator_penilaian'));
+        $this->assertFalse($admin->hasRole('superadmin'));
+        $this->assertTrue($admin->can('results.unlock'));
+    }
+
     public function test_seeder_does_not_create_a_default_admin_account(): void
     {
-        config(['panel.ketua.email' => null, 'panel.ketua.password' => null]);
+        config([
+            'panel.ketua.email' => null, 'panel.ketua.password' => null,
+            'panel.superadmin.email' => null, 'panel.superadmin.password' => null,
+            'panel.admin.email' => null, 'panel.admin.password' => null,
+        ]);
 
         $this->seed();
 

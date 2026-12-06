@@ -14,8 +14,9 @@ use Spatie\Permission\PermissionRegistrar;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Isi dasar setiap instalasi, termasuk produksi: 23 izin, peran operator_penilaian, peran
-     * ketua, satu akun operator, dan akun ketua opsional dari environment. Tidak ada data contoh
+     * Isi dasar setiap instalasi, termasuk produksi: 24 izin, peran operator_penilaian, peran
+     * superadmin (alias ketua), satu akun operator, akun admin opsional, dan akun superadmin
+     * opsional dari environment. Tidak ada data contoh
      * di sini; data kegiatan nyata diisi LakmudDataSeeder dari berkas CSV di storage/app/seed.
      *
      * Aman dijalankan ulang: `firstOrCreate` tidak pernah mengubah kata sandi akun yang sudah ada,
@@ -63,33 +64,53 @@ class DatabaseSeeder extends Seeder
         }
         $user->syncRoles([$role]);
 
-        // Ketua memantau: semua izin baca + activity.view + menyetujui finalisasi hasil.
+        // Superadmin memantau: semua izin baca + activity.view + menyetujui finalisasi hasil.
         // Tanpa izin input, manage, calculate, unlock — input nilai dan buka kunci tetap
-        // tugas operator.
-        $ketuaRole = Role::findOrCreate('ketua', 'web');
-        $ketuaRole->syncPermissions(array_merge(
+        // tugas operator. Peran `ketua` lama dipertahankan sebagai alias dengan izin sama.
+        $superadminPermissions = array_merge(
             array_filter($permissions, fn (string $p) => str_ends_with($p, '.view')),
-            [PanelPermissions::WEIGHTS_VIEW, PanelPermissions::ACTIVITY_VIEW],
-        ));
-        $ketuaRole->givePermissionTo('results.finalize');
+            [PanelPermissions::WEIGHTS_VIEW, PanelPermissions::ACTIVITY_VIEW, 'results.finalize'],
+        );
+        $superadminRole = Role::findOrCreate('superadmin', 'web');
+        $superadminRole->syncPermissions($superadminPermissions);
+        $ketuaRole = Role::findOrCreate('ketua', 'web');
+        $ketuaRole->syncPermissions($superadminPermissions);
 
-        // Akun ketua tidak punya kata sandi default. Tanpa KETUA_EMAIL dan KETUA_PASSWORD,
-        // akun tidak dibuat; ini mencegah kredensial yang diketahui publik masuk ke server.
-        $ketuaEmail = (string) config('panel.ketua.email');
-        $ketuaPassword = (string) config('panel.ketua.password');
-        if ($ketuaEmail !== '' && $ketuaPassword !== '') {
-            $ketua = User::firstOrCreate(
-                ['email' => $ketuaEmail],
+        // Akun admin opsional: operator penuh, termasuk kelola bobot dan buka kunci.
+        $adminEmail = (string) config('panel.admin.email');
+        $adminPassword = (string) config('panel.admin.password');
+        if ($adminEmail !== '' && $adminPassword !== '') {
+            $admin = User::firstOrCreate(
+                ['email' => $adminEmail],
                 [
-                    'name' => (string) config('panel.ketua.name'),
-                    'username' => config('panel.ketua.username') ?: null,
-                    'password' => $ketuaPassword,
+                    'name' => (string) config('panel.admin.name'),
+                    'username' => config('panel.admin.username') ?: null,
+                    'password' => $adminPassword,
                 ],
             );
-            $ketua->syncRoles([$ketuaRole]);
-            $this->command?->info(sprintf('Akun ketua %s siap.', $ketua->email));
+            $admin->syncRoles([$role]);
+            $this->command?->info(sprintf('Akun admin %s siap sebagai operator penuh.', $admin->email));
+        }
+
+        // Akun superadmin opsional. SUPERADMIN_* diutamakan; KETUA_* dibaca sebagai nama lama.
+        // Tanpa email dan kata sandi, akun tidak dibuat; ini mencegah kredensial publik.
+        $superadminEmail = (string) (config('panel.superadmin.email') ?: config('panel.ketua.email'));
+        $superadminPassword = (string) (config('panel.superadmin.password') ?: config('panel.ketua.password'));
+        $superadminUsername = config('panel.superadmin.username') ?: config('panel.ketua.username');
+        $superadminName = config('panel.superadmin.name') ?: config('panel.ketua.name');
+        if ($superadminEmail !== '' && $superadminPassword !== '') {
+            $superadmin = User::firstOrCreate(
+                ['email' => $superadminEmail],
+                [
+                    'name' => (string) $superadminName,
+                    'username' => $superadminUsername ?: null,
+                    'password' => $superadminPassword,
+                ],
+            );
+            $superadmin->syncRoles([$superadminRole]);
+            $this->command?->info(sprintf('Akun superadmin %s siap.', $superadmin->email));
         } else {
-            $this->command?->warn('Akun ketua tidak dibuat. Isi KETUA_EMAIL dan KETUA_PASSWORD di .env, jalankan php artisan config:clear, lalu ulangi seeder ini.');
+            $this->command?->warn('Akun superadmin tidak dibuat. Isi SUPERADMIN_EMAIL dan SUPERADMIN_PASSWORD (atau KETUA_EMAIL/KETUA_PASSWORD) di .env, jalankan php artisan config:clear, lalu ulangi seeder ini.');
         }
 
         $this->command?->info(sprintf('Peran operator_penilaian siap dengan %d izin.', count($permissions)));

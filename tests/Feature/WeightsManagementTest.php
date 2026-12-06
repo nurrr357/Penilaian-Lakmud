@@ -47,8 +47,22 @@ class WeightsManagementTest extends TestCase
             ->assertViewHas('terkunci', null)
             ->assertSee('Kriteria &amp; Bobot', false)
             ->assertSee('Simpan bobot')
+            ->assertSee('value="0,10"', false)
+            ->assertSee('value="0,20"', false)
+            ->assertDontSee('0.10000000149011612')
             ->assertDontSee('required readonly disabled>', false)
             ->assertDontSee('Bobot snapshot run', false);
+    }
+
+    public function test_bobot_bisa_diisi_dengan_pemisah_koma(): void
+    {
+        $this->actingAs($this->operator());
+
+        $baru = ['0,05', '0,05', '0,30', '0,20', '0,20', '0,20'];
+        $this->post('/kriteria', ['weights' => $baru])->assertSessionHasNoErrors();
+
+        $this->assertSame([0.05, 0.05, 0.30, 0.20, 0.20, 0.20], json_decode(DB::table('moora_weights')->value('weights'), true));
+        $this->get('/kriteria')->assertOk()->assertSee('value="0,05"', false);
     }
 
     public function test_bobot_tersimpan_dan_dipakai_perhitungan_berikutnya(): void
@@ -76,7 +90,7 @@ class WeightsManagementTest extends TestCase
         $this->assertSame(0, DB::table('moora_weights')->count());
     }
 
-    public function test_bobot_terkunci_selama_ada_hasil_sah_dan_terbuka_setelah_input_diubah(): void
+    public function test_menyimpan_bobot_mengarsipkan_hasil_sah_tanpa_mengunci_form(): void
     {
         [$event] = $this->kegiatanLengkap();
         $this->actingAs($this->operator());
@@ -84,23 +98,15 @@ class WeightsManagementTest extends TestCase
 
         $this->get('/kriteria')
             ->assertOk()
-            ->assertViewHas('terkunci', fn (?string $alasan) => $alasan !== null && str_contains($alasan, 'hasil perhitungan yang sah'))
-            ->assertSee('Bobot sedang terkunci');
+            ->assertViewHas('terkunci', null)
+            ->assertViewHas('arsip', 1)
+            ->assertSee('menjadi arsip')
+            ->assertDontSee('Bobot sedang terkunci');
 
-        $this->post('/kriteria', ['weights' => [0.05, 0.05, 0.30, 0.20, 0.20, 0.20]])
-            ->assertSessionHasErrors('weights');
-        $this->assertSame(0, DB::table('moora_weights')->count());
-
-        // Menyimpan ulang satu input menandai run sah menjadi arsip, dan hanya sesudah itu
-        // bobot boleh diubah tanpa finalisasi.
-        $material = DB::table('event_materials')->where('lakmud_event_id', $event)->first();
-        $peserta = DB::table('event_participants')->where('lakmud_event_id', $event)->first();
-        $this->post('/input/'.$event.'/pretest', ['material_id' => $material->id, 'rows' => [$peserta->id => ['pretest' => '19']]])->assertSessionHasNoErrors();
-        $this->assertSame('stale', DB::table('moora_runs')->where('lakmud_event_id', $event)->latest('id')->value('status'));
-
-        $this->get('/kriteria')->assertOk()->assertViewHas('terkunci', null);
         $this->post('/kriteria', ['weights' => [0.05, 0.05, 0.30, 0.20, 0.20, 0.20]])->assertSessionHasNoErrors();
+
         $this->assertSame(1, DB::table('moora_weights')->count());
+        $this->assertSame('stale', DB::table('moora_runs')->where('lakmud_event_id', $event)->latest('id')->value('status'));
     }
 
     public function test_bobot_terkunci_oleh_kegiatan_finalisasi_dan_terbuka_setelah_unlock(): void

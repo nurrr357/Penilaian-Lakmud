@@ -17,7 +17,11 @@
 @forelse($listing as $participant)
 @php
     $value = $inputs->get($participant->id.':'.$material->id)?->$field;
-    $display = $field === 'attendance' ? ($value === 'present' ? 'Hadir' : ($value === 'absent' ? 'Tidak hadir' : 'Belum diisi')) : ($value ?? 'Belum diisi');
+    $display = match (true) {
+        $field === 'attendance' => $value === 'present' ? 'Hadir' : ($value === 'absent' ? 'Tidak hadir' : 'Belum diisi'),
+        $value === null => 'Belum diisi',
+        default => number_format((float) $value, 2, ',', '.'),
+    };
     $modalId = 'score-'.$participant->id;
 @endphp
 <tr><td>{{ $listing->firstItem()+$loop->index }}</td><th scope="row">{{ $participant->name }}</th><td>{{ $display }}</td><td>@if($canInput && !$event->finalized)<button type="button" class="lak-btn lak-btn--outlined lak-btn--sm" data-modal-open="{{ $modalId }}">{{ $value === null ? 'Tambah' : 'Ubah' }}</button>@else<span class="lak-muted">Hanya baca</span>@endif</td></tr>
