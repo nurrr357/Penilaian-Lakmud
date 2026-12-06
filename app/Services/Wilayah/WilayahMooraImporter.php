@@ -150,10 +150,11 @@ class WilayahMooraImporter
      */
     private function upsertEvent(?object $event, array $data, LakmudEvent $template, Carbon $now): int
     {
+        $organization = 'IPNU IPPNU PAC '.$data['event_name'];
         $metadata = [
             'name' => $data['event_name'],
-            'organization' => $template->organization,
-            'venue' => $template->venue,
+            'organization' => $organization,
+            'venue' => $organization,
             'start_date' => $template->start_date,
             'end_date' => $template->end_date,
             'finalized' => false,

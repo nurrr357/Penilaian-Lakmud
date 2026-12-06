@@ -23,8 +23,8 @@ class LakmudDataSeeder extends Seeder
 {
     private const EVENT = [
         'name' => 'Lakmud',
-        'organization' => 'IpnuIppnu PC Kabupaten Malang',
-        'venue' => 'IpnuIppnu PC Kabupaten Malang', // mengikuti kolom sistem; nama tempat sebenarnya menyusul
+        'organization' => 'IPNU IPPNU PC Kabupaten Malang',
+        'venue' => 'IPNU IPPNU PC Kabupaten Malang', // mengikuti kolom sistem; nama tempat sebenarnya menyusul
         'start_date' => '2026-10-21',
         'end_date' => '2026-10-25',
     ];
@@ -122,7 +122,6 @@ class LakmudDataSeeder extends Seeder
     {
         $existing = DB::table('lakmud_events')
             ->where('name', self::EVENT['name'])
-            ->where('organization', self::EVENT['organization'])
             ->first();
 
         $now = now();
@@ -138,6 +137,7 @@ class LakmudDataSeeder extends Seeder
             throw new RuntimeException('Kegiatan sudah dikunci. Buka kunci lewat menu Hasil sebelum menjalankan seeder.');
         }
         DB::table('lakmud_events')->where('id', $existing->id)->update([
+            'organization' => self::EVENT['organization'],
             'venue' => self::EVENT['venue'],
             'start_date' => self::EVENT['start_date'],
             'end_date' => self::EVENT['end_date'],

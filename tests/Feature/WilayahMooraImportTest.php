@@ -50,8 +50,8 @@ class WilayahMooraImportTest extends TestCase
             'finalized' => false,
         ]);
         $event = DB::table('lakmud_events')->where('id', $eventId)->first();
-        $this->assertSame($template->organization, $event->organization);
-        $this->assertSame($template->venue, $event->venue);
+        $this->assertSame('IPNU IPPNU PAC Ampelgading', $event->organization);
+        $this->assertSame('IPNU IPPNU PAC Ampelgading', $event->venue);
         $this->assertSame($template->start_date, $event->start_date);
         $this->assertSame($template->end_date, $event->end_date);
         $this->assertSame(2, DB::table('lakmud_events')->count());

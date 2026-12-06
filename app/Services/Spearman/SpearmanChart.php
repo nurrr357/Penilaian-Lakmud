@@ -194,19 +194,20 @@ class SpearmanChart
         $count = count($items);
         $values = array_map(fn (array $item): float => max(0.0, (float) $item['value']), $items);
         $maximum = max(1.0, max($values));
-        $width = max(self::WIDTH, min(6000, $count * 30 + self::PLOT_LEFT + self::PLOT_RIGHT));
+        $width = max(self::WIDTH, min(6000, $count * 18 + self::PLOT_LEFT + self::PLOT_RIGHT));
         $plotWidth = $width - self::PLOT_LEFT - self::PLOT_RIGHT;
         $plotHeight = self::HEIGHT - self::PLOT_TOP - self::PLOT_BOTTOM;
         $slot = $plotWidth / $count;
         $gap = min(8.0, $slot * 0.2);
         $barWidth = max(1.0, $slot - $gap);
         $labelStep = max(1, (int) ceil($count / 12));
+        $minWidth = $width > self::WIDTH ? $width : 0;
 
         $parts = [sprintf(
             '<svg class="spearman-chart" viewBox="0 0 %d %d" style="min-width:%dpx" role="img" aria-label="%s" xmlns="http://www.w3.org/2000/svg">',
             $width,
             self::HEIGHT,
-            $width,
+            $minWidth,
             $this->escape($label),
         )];
 

@@ -417,7 +417,7 @@ a.pagination__item:hover { background: var(--lakmud-surface-container-high); }
 .spearman-chart__bar--moora { fill: var(--lakmud-info); }
 .spearman-chart__bar--difference { fill: var(--lakmud-warning); }
 .spearman-chart__xlabel { fill: var(--lakmud-on-surface-variant); font-family: var(--lakmud-font); font-size: 11px; }
-.spearman-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; margin-top: 16px; }
+.spearman-chart-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 16px; }
 .spearman-chart-card { min-width: 0; padding: 16px; border: 1px solid var(--lakmud-outline-variant); border-radius: 12px; background: var(--lakmud-surface-container); }
 .spearman-chart-card__title { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
 .lak-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px 24px; margin: 0; }
