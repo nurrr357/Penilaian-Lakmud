@@ -63,13 +63,13 @@ class MooraExportTest extends TestCase
             DB::table('moora_results')->insert([
                 'moora_run_id' => $run,
                 'event_participant_id' => $registration,
-                'criteria' => json_encode([0, 227, 250, 221, 235, 263]),
-                'normalized' => json_encode([0, 0.5, 0.6, 0.7, 0.8, 0.9]),
-                'weighted' => json_encode([0, 0.05, 0.12, 0.105, 0.16, 0.225]),
+                'criteria' => json_encode([0, 2, 3, 4, 5, 6]),
+                'normalized' => json_encode([0, 1, 1, 1, 1, 1]),
+                'weighted' => json_encode([0, 0.1, 0.2, 0.15, 0.2, 0.25]),
                 'material_scores' => json_encode([]),
-                'yi' => 0.66,
-                'benefit_total' => 0.76,
-                'cost_total' => 0.1,
+                'yi' => 0.9,
+                'benefit_total' => 0.9,
+                'cost_total' => 0,
                 'rank' => 1,
                 'certificate_score' => 85.5,
                 'certificate_predicate' => 'B',
@@ -97,25 +97,44 @@ class MooraExportTest extends TestCase
         $response->assertOk();
         $response->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         $this->assertStringContainsString('.xlsx', (string) $response->headers->get('content-disposition'));
+        $this->assertStringContainsString('Perhitungan TEST Export.xlsx', (string) $response->headers->get('content-disposition'));
+        $this->assertStringNotContainsString('run-', (string) $response->headers->get('content-disposition'));
 
         $path = $response->getFile()->getPathname();
         $this->assertFileExists($path);
 
         $workbook = IOFactory::load($path);
         $this->assertSame(['Hasil Perangkingan', 'Detail Perhitungan'], $workbook->getSheetNames());
-        $this->assertSame(1, $workbook->getSheet(0)->getCell('A11')->getValue());
-        $this->assertSame('Peserta Export', $workbook->getSheet(0)->getCell('B11')->getValue());
-        $this->assertSame('Yi (Nilai Optimasi)', $workbook->getSheet(0)->getCell('C10')->getValue());
-        $this->assertSame('Keterangan Rumus', $workbook->getSheet(1)->getCell('A5')->getValue());
-        $this->assertStringContainsString('Nilai Awal', (string) $workbook->getSheet(1)->getCell('B5')->getValue());
-        $this->assertSame('Nilai Awal C1', $workbook->getSheet(1)->getCell('C6')->getValue());
-        $this->assertSame('Normalisasi C1', $workbook->getSheet(1)->getCell('I6')->getValue());
-        $this->assertSame('Terbobot C1', $workbook->getSheet(1)->getCell('O6')->getValue());
-        $this->assertSame('Yi+ (Total Benefit)', $workbook->getSheet(1)->getCell('U6')->getValue());
-        $this->assertSame('Yi- (Total Cost)', $workbook->getSheet(1)->getCell('V6')->getValue());
-        $this->assertSame('Yi (Nilai Optimasi)', $workbook->getSheet(1)->getCell('W6')->getValue());
-        $this->assertSame('Peserta Export', $workbook->getSheet(1)->getCell('B7')->getValue());
-        $this->assertSame(0.66, $workbook->getSheet(1)->getCell('W7')->getValue());
+
+        $ranking = $workbook->getSheet(0);
+        $this->assertSame(1, $ranking->getCell('A11')->getValue());
+        $this->assertSame('Peserta Export', $ranking->getCell('B11')->getValue());
+        $this->assertSame('Yi (Nilai Optimasi)', $ranking->getCell('C10')->getValue());
+        $this->assertSame("='Detail Perhitungan'!W8", $ranking->getCell('C11')->getValue());
+        $this->assertEqualsWithDelta(0.9, $ranking->getCell('C11')->getCalculatedValue(), 1e-12);
+
+        $detail = $workbook->getSheet(1);
+        $this->assertSame('Keterangan Rumus', $detail->getCell('A6')->getValue());
+        $this->assertStringContainsString('formula Excel', (string) $detail->getCell('B6')->getValue());
+        $this->assertEqualsWithDelta(0.1, $detail->getCell('C4')->getValue(), 1e-12);
+        $this->assertEqualsWithDelta(0.25, $detail->getCell('H4')->getValue(), 1e-12);
+        $this->assertEqualsWithDelta(1, $detail->getCell('C5')->getValue(), 1e-12);
+        $this->assertEqualsWithDelta(6, $detail->getCell('H5')->getValue(), 1e-12);
+        $this->assertSame('Nilai Awal C1', $detail->getCell('C7')->getValue());
+        $this->assertSame('Normalisasi C1', $detail->getCell('I7')->getValue());
+        $this->assertSame('Terbobot C1', $detail->getCell('O7')->getValue());
+        $this->assertSame('Yi+ (Total Benefit)', $detail->getCell('U7')->getValue());
+        $this->assertSame('Yi- (Total Cost)', $detail->getCell('V7')->getValue());
+        $this->assertSame('Yi (Nilai Optimasi)', $detail->getCell('W7')->getValue());
+        $this->assertSame('Peserta Export', $detail->getCell('B8')->getValue());
+        $this->assertSame('=IF(C$5=0,0,C8/C$5)', $detail->getCell('I8')->getValue());
+        $this->assertSame('=I8*C$4', $detail->getCell('O8')->getValue());
+        $this->assertSame('=N8*H$4', $detail->getCell('T8')->getValue());
+        $this->assertSame('=SUM(P8:T8)', $detail->getCell('U8')->getValue());
+        $this->assertSame('=O8', $detail->getCell('V8')->getValue());
+        $this->assertSame('=U8-V8', $detail->getCell('W8')->getValue());
+        $this->assertEqualsWithDelta(0.9, $detail->getCell('W8')->getCalculatedValue(), 1e-12);
+
         $workbook->disconnectWorksheets();
         @unlink($path);
     }

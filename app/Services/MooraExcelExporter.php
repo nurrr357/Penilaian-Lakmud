@@ -21,6 +21,10 @@ use Throwable;
  */
 class MooraExcelExporter
 {
+    private const RANKING_FIRST_DATA_ROW = 11;
+
+    private const DETAIL_FIRST_DATA_ROW = 8;
+
     /**
      * @return array{path: string, filename: string}|null
      */
@@ -53,7 +57,7 @@ class MooraExcelExporter
             ->setDescription('Export hasil perangkingan dan detail perhitungan MOORA.');
 
         $this->rankingSheet($spreadsheet->getActiveSheet(), $event, $run, $results, $weights);
-        $this->detailSheet($spreadsheet->createSheet(), $event, $run, $results, $divisors);
+        $this->detailSheet($spreadsheet->createSheet(), $event, $run, $results, $weights, $divisors);
 
         $path = tempnam(sys_get_temp_dir(), 'moora-');
         if ($path === false) {
@@ -70,11 +74,12 @@ class MooraExcelExporter
             $spreadsheet->disconnectWorksheets();
         }
 
-        $slug = Str::slug($event->name) ?: 'kegiatan';
+        $name = Str::squish(str_replace(['\\', '/', ':', '*', '?', '"', '<', '>', '|'], ' ', (string) $event->name));
+        $name = preg_replace('/[\x00-\x1F]/', '', $name) ?: 'Kegiatan';
 
         return [
             'path' => $path,
-            'filename' => 'hasil-moora-'.$slug.'-run-'.$run->id.'.xlsx',
+            'filename' => 'Perhitungan '.$name.'.xlsx',
         ];
     }
 
@@ -98,18 +103,19 @@ class MooraExcelExporter
         }
         $this->header($sheet, 'A10:F10');
 
-        $row = 11;
+        $row = self::RANKING_FIRST_DATA_ROW;
         foreach ($results as $result) {
+            $detailRow = self::DETAIL_FIRST_DATA_ROW + ($row - self::RANKING_FIRST_DATA_ROW);
             $sheet->setCellValue('A'.$row, (int) $result->rank);
             $this->text($sheet, 'B'.$row, $result->participant_name);
-            $sheet->setCellValue('C'.$row, (float) $result->yi);
+            $sheet->setCellValue('C'.$row, "='Detail Perhitungan'!W".$detailRow);
             $sheet->setCellValue('D'.$row, (float) $result->certificate_score);
             $this->text($sheet, 'E'.$row, $result->certificate_predicate);
             $this->text($sheet, 'F'.$row, $result->certificate_status);
             $row++;
         }
 
-        $last = max(11, $row - 1);
+        $last = max(self::RANKING_FIRST_DATA_ROW, $row - 1);
         $sheet->getStyle('C11:C'.$last)->getNumberFormat()->setFormatCode('0.0000');
         $sheet->getStyle('D11:D'.$last)->getNumberFormat()->setFormatCode('0.00');
         $sheet->getStyle('A11:F'.$last)->getAlignment()->setVertical(Alignment::VERTICAL_TOP);
@@ -124,7 +130,7 @@ class MooraExcelExporter
         }
     }
 
-    private function detailSheet(Worksheet $sheet, object $event, object $run, object $results, array $divisors): void
+    private function detailSheet(Worksheet $sheet, object $event, object $run, object $results, array $weights, array $divisors): void
     {
         $sheet->setTitle('Detail Perhitungan');
         $sheet->getDefaultRowDimension()->setRowHeight(18);
@@ -132,17 +138,19 @@ class MooraExcelExporter
 
         $this->detail($sheet, 2, 'Kegiatan', $event->name, 'Z');
         $this->detail($sheet, 3, 'Run', '#'.$run->id.' · '.$run->formula_version.' · '.$run->status, 'Z');
-        $this->detail($sheet, 4, 'Pembagi Normalisasi (C1-C6)', $this->divisors($divisors), 'Z');
+        $this->parameterRow($sheet, 4, 'Bobot (C1-C6)', $weights, '0.00');
+        $this->parameterRow($sheet, 5, 'Pembagi Normalisasi (C1-C6)', $divisors, '0.00000000');
         $this->detail(
             $sheet,
-            5,
+            6,
             'Keterangan Rumus',
             'Nilai Awal = nilai kriteria sebelum normalisasi. Normalisasi = Nilai Awal / Pembagi. '
-            .'Terbobot = Normalisasi x Bobot. Yi = jumlah nilai terbobot C2-C6 dikurangi nilai terbobot C1.',
+            .'Terbobot = Normalisasi x Bobot. Yi = jumlah nilai terbobot C2-C6 dikurangi nilai terbobot C1. '
+            .'Sel Normalisasi, Terbobot, Yi+, Yi-, dan Yi memakai formula Excel yang mengacu pada baris Bobot dan Pembagi.',
             'Z',
         );
-        $sheet->getRowDimension(5)->setRowHeight(30);
-        $sheet->getStyle('B5')->getAlignment()->setWrapText(true);
+        $sheet->getRowDimension(6)->setRowHeight(30);
+        $sheet->getStyle('B6')->getAlignment()->setWrapText(true);
 
         $headers = ['Ranking', 'Peserta'];
         foreach (range(1, 6) as $index) {
@@ -156,50 +164,55 @@ class MooraExcelExporter
         }
         $headers = array_merge($headers, ['Yi+ (Total Benefit)', 'Yi- (Total Cost)', 'Yi (Nilai Optimasi)', 'Nilai Sertifikat', 'Predikat', 'Status']);
 
+        $headerRow = self::DETAIL_FIRST_DATA_ROW - 1;
         foreach ($headers as $index => $header) {
-            $sheet->setCellValue(Coordinate::stringFromColumnIndex($index + 1).'6', $header);
+            $sheet->setCellValue(Coordinate::stringFromColumnIndex($index + 1).$headerRow, $header);
         }
-        $this->header($sheet, 'A6:Z6');
+        $this->header($sheet, 'A'.$headerRow.':Z'.$headerRow);
 
-        $row = 7;
+        $row = self::DETAIL_FIRST_DATA_ROW;
         foreach ($results as $result) {
-            $values = array_merge(
-                [(int) $result->rank],
-                [$result->participant_name],
-                $this->six($result->criteria),
-                $this->six($result->normalized),
-                $this->six($result->weighted),
-                [
-                    (float) $result->benefit_total,
-                    (float) $result->cost_total,
-                    (float) $result->yi,
-                    (float) $result->certificate_score,
-                ],
-                [$result->certificate_predicate, $result->certificate_status],
-            );
+            $sheet->setCellValue('A'.$row, (int) $result->rank);
+            $this->text($sheet, 'B'.$row, $result->participant_name);
 
-            foreach ($values as $index => $value) {
-                $coordinate = Coordinate::stringFromColumnIndex($index + 1).$row;
-                if (in_array($index, [1, 24, 25], true)) {
-                    $this->text($sheet, $coordinate, $value);
-                } else {
-                    $sheet->setCellValue($coordinate, $value);
-                }
+            foreach ($this->six($result->criteria) as $index => $value) {
+                $sheet->setCellValue(Coordinate::stringFromColumnIndex(3 + $index).$row, (float) $value);
             }
+
+            foreach (range(0, 5) as $index) {
+                $initialColumn = Coordinate::stringFromColumnIndex(3 + $index);
+                $normalizedColumn = Coordinate::stringFromColumnIndex(9 + $index);
+                $weightedColumn = Coordinate::stringFromColumnIndex(15 + $index);
+
+                $sheet->setCellValue(
+                    $normalizedColumn.$row,
+                    '=IF('.$initialColumn.'$5=0,0,'.$initialColumn.$row.'/'.$initialColumn.'$5)'
+                );
+                $sheet->setCellValue(
+                    $weightedColumn.$row,
+                    '='.$normalizedColumn.$row.'*'.$initialColumn.'$4'
+                );
+            }
+
+            $sheet->setCellValue('U'.$row, '=SUM(P'.$row.':T'.$row.')');
+            $sheet->setCellValue('V'.$row, '=O'.$row);
+            $sheet->setCellValue('W'.$row, '=U'.$row.'-V'.$row);
+            $sheet->setCellValue('X'.$row, (float) $result->certificate_score);
+            $this->text($sheet, 'Y'.$row, $result->certificate_predicate);
+            $this->text($sheet, 'Z'.$row, $result->certificate_status);
             $row++;
         }
 
-        $last = max(7, $row - 1);
-        $sheet->getStyle('C7:H'.$last)->getNumberFormat()->setFormatCode('0.00');
-        $sheet->getStyle('I7:T'.$last)->getNumberFormat()->setFormatCode('0.00000000');
-        $sheet->getStyle('U7:V'.$last)->getNumberFormat()->setFormatCode('0.0000');
-        $sheet->getStyle('W7:W'.$last)->getNumberFormat()->setFormatCode('0.0000');
-        $sheet->getStyle('X7:X'.$last)->getNumberFormat()->setFormatCode('0.00');
-        $sheet->getStyle('A7:Z'.$last)->getAlignment()->setVertical(Alignment::VERTICAL_TOP);
-        $sheet->freezePane('C7');
+        $last = max(self::DETAIL_FIRST_DATA_ROW, $row - 1);
+        $sheet->getStyle('C'.self::DETAIL_FIRST_DATA_ROW.':H'.$last)->getNumberFormat()->setFormatCode('0.00');
+        $sheet->getStyle('I'.self::DETAIL_FIRST_DATA_ROW.':T'.$last)->getNumberFormat()->setFormatCode('0.00000000');
+        $sheet->getStyle('U'.self::DETAIL_FIRST_DATA_ROW.':W'.$last)->getNumberFormat()->setFormatCode('0.0000');
+        $sheet->getStyle('X'.self::DETAIL_FIRST_DATA_ROW.':X'.$last)->getNumberFormat()->setFormatCode('0.00');
+        $sheet->getStyle('A'.self::DETAIL_FIRST_DATA_ROW.':Z'.$last)->getAlignment()->setVertical(Alignment::VERTICAL_TOP);
+        $sheet->freezePane('C'.self::DETAIL_FIRST_DATA_ROW);
 
         if ($results->isNotEmpty()) {
-            $sheet->setAutoFilter('A6:Z'.$last);
+            $sheet->setAutoFilter('A'.$headerRow.':Z'.$last);
         }
 
         $sheet->getColumnDimension('A')->setWidth(9);
@@ -232,6 +245,18 @@ class MooraExcelExporter
         $this->text($sheet, 'B'.$row, $value);
         $sheet->mergeCells('B'.$row.':'.$mergeTo.$row);
         $sheet->getStyle('A'.$row)->getFont()->setBold(true);
+    }
+
+    private function parameterRow(Worksheet $sheet, int $row, string $label, array $values, string $format): void
+    {
+        $this->text($sheet, 'A'.$row, $label);
+        $sheet->mergeCells('A'.$row.':B'.$row);
+        $sheet->getStyle('A'.$row)->getFont()->setBold(true);
+
+        foreach (array_pad($values, 6, 0.0) as $index => $value) {
+            $sheet->setCellValue(Coordinate::stringFromColumnIndex(3 + $index).$row, (float) $value);
+        }
+        $sheet->getStyle('C'.$row.':H'.$row)->getNumberFormat()->setFormatCode($format);
     }
 
     private function header(Worksheet $sheet, string $range): void
@@ -274,14 +299,6 @@ class MooraExcelExporter
         return implode(' | ', array_map(
             fn (float $weight) => number_format($weight, 2, ',', '.'),
             array_pad($weights, 6, 0.0),
-        ));
-    }
-
-    private function divisors(array $divisors): string
-    {
-        return implode(' | ', array_map(
-            fn (float $divisor) => number_format($divisor, 8, ',', '.'),
-            array_pad($divisors, 6, 0.0),
         ));
     }
 
