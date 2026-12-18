@@ -8,11 +8,12 @@
 <div class="app-sidebar__brand"><span class="brand-initial" aria-hidden="true">L</span><span class="brand-label">LAKMUD</span></div>
 <nav class="app-sidebar__nav" aria-label="Menu utama">
 @can('events.view')<a class="app-nav-link {{ request()->is('dashboard') ? 'is-active' : '' }}" @if(request()->is('dashboard')) aria-current="page" @endif href="/dashboard"><md-icon aria-hidden="true">dashboard</md-icon><span class="label">Dashboard</span></a>@endcan
-@if(auth()->user()->can('events.view') || auth()->user()->can('participants.view'))
+@if(auth()->user()->can('events.view') || auth()->user()->can('participants.view') || auth()->user()->can('criteria.view'))
 <section class="app-nav-group" aria-labelledby="data-kegiatan-heading"><h2 class="app-nav-group__title" id="data-kegiatan-heading">Data kegiatan</h2>
 @foreach(['kegiatan'=>'Kegiatan','materi'=>'Materi','peserta'=>'Peserta'] as $path=>$label)
 @can(\App\Services\PanelPermissions::PAGES[$path])<a class="app-nav-link {{ request()->is($path) ? 'is-active' : '' }}" @if(request()->is($path)) aria-current="page" @endif href="/{{ $path }}{{ isset($event) && $event ? '?event_id='.$event->id : '' }}"><md-icon aria-hidden="true">{{ ['kegiatan'=>'event','materi'=>'menu_book','peserta'=>'groups'][$path] }}</md-icon><span class="label">{{ $label }}</span></a>@endcan
 @endforeach
+@can('criteria.view')<a class="app-nav-link {{ request()->is('kriteria') ? 'is-active' : '' }}" @if(request()->is('kriteria')) aria-current="page" @endif href="/kriteria"><md-icon aria-hidden="true">tune</md-icon><span class="label">Kriteria &amp; Bobot</span></a>@endcan
 </section>@endif
 @if(collect(['absensi','pretest','posttest','keaktifan','etika','pemahaman'])->contains(fn($path) => auth()->user()->can(\App\Services\PanelPermissions::PAGES[$path])))
 <section class="app-nav-group" aria-labelledby="aspek-moora-heading"><h2 class="app-nav-group__title" id="aspek-moora-heading">ASPEK MOORA</h2>
@@ -27,9 +28,6 @@
 </section>
 @endcan
 @endif
-@can('criteria.view')<section class="app-nav-group" aria-labelledby="kriteria-heading"><h2 class="app-nav-group__title" id="kriteria-heading">PENGATURAN</h2>
-<a class="app-nav-link {{ request()->is('kriteria') ? 'is-active' : '' }}" @if(request()->is('kriteria')) aria-current="page" @endif href="/kriteria"><md-icon aria-hidden="true">tune</md-icon><span class="label">Kriteria &amp; Bobot</span></a>
-</section>@endcan
 @can(\App\Services\PanelPermissions::ACTIVITY_VIEW)<a class="app-nav-link {{ request()->is('log') ? 'is-active' : '' }}" @if(request()->is('log')) aria-current="page" @endif href="/log"><md-icon aria-hidden="true">history</md-icon><span class="label">Log Aktivitas</span></a>@endcan
 </nav>
 <div class="app-sidebar__footer">{{ auth()->user()->getRoleNames()->implode(', ') ?: 'Pengguna' }}<br>Formula moora-v1</div>
